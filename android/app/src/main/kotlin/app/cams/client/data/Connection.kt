@@ -20,16 +20,16 @@ import okhttp3.Request
  * Everything tied to one configured server: HTTP clients, URL builder, API and an image cache. With an away address,
  * [active] says which address is used; it is Compose state, so screens build their URLs again when it changes.
  */
-class Connection(val config: ServerConfig, sessions: SessionStore? = null) {
+class Connection(val config: ServerConfig, sessions: SessionStore? = null, network: () -> Long? = { null }) {
     /** Fingerprint of the certificate the server presented, while setting up a self-signed server (not yet pinned). */
     @Volatile var seenCertificate: String? = null
         private set
     private val homeUrls = FrigateUrls(config.baseUrl)
-    private val homeHttp: OkHttpClient = HttpClientFactory.create(config, homeUrls, sessionsFor(config.baseUrl, sessions)) { seenCertificate = it }
+    private val homeHttp: OkHttpClient = HttpClientFactory.create(config, homeUrls, sessionsFor(config.baseUrl, sessions), network) { seenCertificate = it }
     // The away address must have a publicly trusted certificate: pinning is for the home address only.
     private val remoteUrls = config.remoteUrl?.let(::FrigateUrls)
     private val remoteHttp: OkHttpClient? = config.remoteUrl?.let { remote ->
-        HttpClientFactory.create(config.copy(baseUrl = remote, trustSelfSigned = false, certSha256 = null), FrigateUrls(remote), sessionsFor(remote, sessions))
+        HttpClientFactory.create(config.copy(baseUrl = remote, trustSelfSigned = false, certSha256 = null), FrigateUrls(remote), sessionsFor(remote, sessions), network)
     }
 
     var active by mutableStateOf(config.baseUrl)

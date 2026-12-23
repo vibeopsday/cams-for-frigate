@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.5
+
+- Fix: with an `http://` address and a login, the session could go to another device that has the same address when the
+  phone changed networks while the app was open. The app now logs in again after a network change. `https` addresses
+  were not affected.
+
 ## 1.9.4
 
 - Fix: with an `http://` address and a login, the app could send the password to another device that has the same

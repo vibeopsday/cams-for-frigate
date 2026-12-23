@@ -1,0 +1,2 @@
+• Reparat: cu o adresă http://, sesiunea de login putea ajunge la alt aparat cu aceeași adresă după schimbarea rețelei. Aplicația se loghează acum din nou după o schimbare de rețea.
+• Adresele https nu erau afectate.

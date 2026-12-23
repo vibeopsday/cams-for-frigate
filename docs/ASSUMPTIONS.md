@@ -6,7 +6,8 @@
   start needs no login (https addresses only: over http nothing proves the server, so the session stays in memory). Changing the server or its settings forgets it; Frigate itself refuses sessions older than a
   password change.
 - Over plain `http` the app gives the password again only after the address shows Frigate's own web page or version, so
-  another device with the same address at another network does not get it. This is not proof against someone who imitates
+  another device with the same address at another network does not get it. The session is
+  used only on the network it was received on, so changing networks means one more login. This is not proof against someone who imitates
   Frigate: use `https` for that.
 - Live video uses go2rtc's MSE WebSocket through Frigate (verified on a Frigate 0.18 server). The phone must decode the camera's codec (H.264/H.265 + AAC/Opus); other audio codecs may fail.
 - Only Frigate alerts are used (review items of severity "alert"); detections are not shown anywhere. The red and amber parts of the timeline are recorded objects and motion, not review items. Frigate lists the last 24 hours of alerts.

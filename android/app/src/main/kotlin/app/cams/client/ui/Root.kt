@@ -24,20 +24,21 @@ import app.cams.client.domain.Restored
 
 @Composable
 fun Root(settings: ServerSettings) {
+    val context = LocalContext.current
+    val network = remember { networkId(context) }
     val restored = remember { settings.load() }
-    var connection by remember { mutableStateOf((restored as? Restored.Ok)?.config?.let { Connection(it, settings.sessions) }) }
+    var connection by remember { mutableStateOf((restored as? Restored.Ok)?.config?.let { Connection(it, settings.sessions, network) }) }
     // Shown in the setup form: the stored address when the settings could not be used, or the server being changed.
     var setupAddress by remember { mutableStateOf((restored as? Restored.NeedsSetup)?.address.orEmpty()) }
     // After a setup, the new server's cameras are offered for arranging before the Live screen.
     var arrangePending by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
     val hints = remember { HintRegistry(context.getSharedPreferences("ui", Context.MODE_PRIVATE)) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       CompositionLocalProvider(LocalHints provides hints) {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
             val current = connection
             if (current == null) {
-                SetupScreen(initialAddress = setupAddress, save = settings::save, onConnected = { connection = Connection(it, settings.sessions); arrangePending = true })
+                SetupScreen(initialAddress = setupAddress, save = settings::save, onConnected = { connection = Connection(it, settings.sessions, network); arrangePending = true })
             } else if (arrangePending) {
                 ArrangeScreen(current, onDone = { arrangePending = false })
             } else {
@@ -47,7 +48,7 @@ fun Root(settings: ServerSettings) {
                     try {
                         settings.save(changed)
                         current.close()
-                        connection = Connection(changed, settings.sessions)
+                        connection = Connection(changed, settings.sessions, network)
                         null
                     } catch (e: ApiException) {
                         Words.error(e)

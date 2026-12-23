@@ -7,13 +7,17 @@ import app.cams.client.domain.isFrigatePage
 import app.cams.client.domain.isFrigateVersion
 import app.cams.client.domain.ServerConfig
 import app.cams.client.domain.certificateFingerprint
+import okhttp3.Connection
+import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.SecureRandom
 import java.security.cert.CertificateException
@@ -51,7 +55,20 @@ interface SessionStore {
 fun sessionsFor(address: String, sessions: SessionStore?): SessionStore? = sessions.takeIf { address.startsWith("https://") }
 
 /** Cookies in memory, started from and copied to [sessions] when there is one. Used on network threads only. */
-private class SessionCookieJar(private val address: String, private val sessions: SessionStore?) : CookieJar {
+private class SessionCookieJar(
+    private val address: String,
+    private val sessions: SessionStore?,
+    private val connections: ConnectionPool,
+    private val network: () -> Long?,
+) : CookieJar {
+    // Over http nothing proves the server, and on another network its address can be another machine: the cookies are
+    // used only on the network they came from. Asked at every request, so none goes out before a change is noticed.
+    private val bound = !address.startsWith("https://")
+    private var cookiesFrom: Long? = null
+    // OkHttp asks for the cookies and hands over those of the answer on the same thread, so this is the network the
+    // answered request went out on, whatever other requests did meanwhile.
+    private val sentOn = ThreadLocal<Long?>()
+
     // Stored as one Set-Cookie text per line; read at the first request, not when the app draws its first screen.
     private val server = address.toHttpUrlOrNull()
     private val cookies: MutableList<Cookie> by lazy {
@@ -62,8 +79,12 @@ private class SessionCookieJar(private val address: String, private val sessions
     /** What is kept: the cookies of the configured server, not those of another host a redirect led to. */
     private fun own() = cookies.filter { it.domain == server?.host || (!it.hostOnly && server?.host.orEmpty().endsWith("." + it.domain)) }
 
+    /** Whether the network is still the one this thread's last request went out on; always so over https. */
+    fun sameNetwork(): Boolean = !bound || network() == sentOn.get()
+
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        if (bound && (sentOn.get() != cookiesFrom || network() != cookiesFrom)) return // from the network before
         val before = own().map { it.name to it.value }
         this.cookies.removeAll { old -> cookies.any { it.name == old.name && it.domain == old.domain && it.path == old.path } }
         this.cookies.addAll(cookies)
@@ -74,9 +95,37 @@ private class SessionCookieJar(private val address: String, private val sessions
 
     @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        if (bound) {
+            val current = network()
+            if (current != cookiesFrom) {
+                cookies.clear()
+                // A connection left open would still lead to the machine of the network before.
+                connections.evictAll()
+            }
+            cookiesFrom = current
+            sentOn.set(current)
+        }
         val now = System.currentTimeMillis()
         cookies.removeAll { it.expiresAt < now }
         return cookies.filter { it.matches(url) }
+    }
+}
+
+/** Refuses, before anything is sent, a connection first used on another network: it leads to the machine of that one. */
+private class OneNetworkPerConnection(private val network: () -> Long?) : Interceptor {
+    private val firstUsedOn = java.util.WeakHashMap<Connection, Long?>()
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val connection = chain.connection()
+        if (connection != null) {
+            val now = network()
+            val first = synchronized(firstUsedOn) { if (connection in firstUsedOn) firstUsedOn[connection] else now.also { firstUsedOn[connection] = it } }
+            if (first != now) {
+                connection.socket().close()
+                throw java.io.IOException("The network has changed")
+            }
+        }
+        return chain.proceed(chain.request())
     }
 }
 
@@ -91,15 +140,19 @@ object HttpClientFactory {
 
     /**
      * The returned client logs in when Frigate answers 401, so every request
-     * (API, images, video) recovers from an expired session without extra code.
+     * (API, images, video) recovers from an expired session without extra code. [network] identifies the network in use.
      */
-    fun create(config: ServerConfig, urls: FrigateUrls, sessions: SessionStore? = null, onCertificate: (String) -> Unit = {}): OkHttpClient {
+    fun create(config: ServerConfig, urls: FrigateUrls, sessions: SessionStore? = null, network: () -> Long? = { null }, onCertificate: (String) -> Unit = {}): OkHttpClient {
+        val connections = ConnectionPool()
+        val jar = SessionCookieJar(config.baseUrl, sessions.takeIf { config.username.isNotEmpty() }, connections, network)
         val builder = OkHttpClient.Builder()
-            .cookieJar(SessionCookieJar(config.baseUrl, sessions.takeIf { config.username.isNotEmpty() }))
+            .connectionPool(connections)
+            .cookieJar(jar)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             // A redirect from https to http would carry the session cookie in clear text.
             .followSslRedirects(false)
+        if (!config.baseUrl.startsWith("https://")) builder.addNetworkInterceptor(OneNetworkPerConnection(network))
         if (config.trustSelfSigned) trustPinned(builder, java.net.URI(config.baseUrl).host, config.certSha256, onCertificate)
         val plain = builder.build()
         if (config.username.isEmpty()) return plain
@@ -108,6 +161,8 @@ object HttpClientFactory {
             val isLogin = response.request.url.toString() == urls.login()
             if (isLogin || generateSequence(response) { it.priorResponse }.count() > MAX_RETRIES) null
             else synchronized(plain) {
+                // The retry goes out on the connection of this 401: not with a session, if that was another network.
+                if (!jar.sameNetwork()) return@synchronized null
                 // Requests sent together all get 401, but one login serves them all: the server makes a login slow on
                 // purpose, and one after another they delayed the start by seconds. Other cookies than the ones this
                 // request sent mean someone logged in meanwhile; if that is not so, the second 401 logs in.
@@ -116,7 +171,8 @@ object HttpClientFactory {
                 when {
                     now.isNotEmpty() && now != sent -> response.request
                     // Over http another machine can have this address at another network: no password to a stranger.
-                    !config.baseUrl.startsWith("https://") && !isFrigate(anonymous, urls) -> null
+                    !config.baseUrl.startsWith("https://") &&
+                        !(isFrigate(anonymous, urls) && jar.sameNetwork()) -> null
                     login(plain, config, urls) -> response.request
                     else -> null
                 }
@@ -126,10 +182,16 @@ object HttpClientFactory {
 
     /** Whether Frigate answers at [urls], asked without a login. Throws on network errors. */
     fun isFrigate(client: OkHttpClient, urls: FrigateUrls): Boolean {
-        fun start(url: String): String = client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        // Over new connections: one left open from the network before would answer for the wrong place.
+        val fresh = client.newBuilder().connectionPool(ConnectionPool()).build()
+        fun start(url: String): String = fresh.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (response.isSuccessful) response.body?.let { readStart(it, IDENTITY_MAX_BYTES) }.orEmpty() else ""
         }
-        return isFrigatePage(start(urls.webPage())) || isFrigateVersion(start(urls.version()))
+        try {
+            return isFrigatePage(start(urls.webPage())) || isFrigateVersion(start(urls.version()))
+        } finally {
+            fresh.connectionPool.evictAll()
+        }
     }
 
     /** Returns true on success, false on rejected credentials; throws on network errors. */

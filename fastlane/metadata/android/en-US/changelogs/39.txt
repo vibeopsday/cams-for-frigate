@@ -1,0 +1,2 @@
+• Fix: with an http:// address, the login session could go to another device with the same address after a network change. The app now logs in again after a network change.
+• https addresses were not affected.
