@@ -1,0 +1,19 @@
+# Started by scripts/demo.sh, which prepares the clips and the writable folders under .cache/demo.
+services:
+  frigate:
+    image: ${DEMO_FRIGATE_IMAGE}
+    pull_policy: never
+    container_name: cams-demo-frigate
+    shm_size: 256mb
+    restart: "no"
+    volumes:
+      - ../.cache/demo/config:/config
+      - ../.cache/demo/media:/media/frigate
+      - ../.cache/demo/clips:/clips:ro
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 500000000
+    ports:
+      - "${DEMO_BIND}:${DEMO_HTTPS_PORT}:8971"
+      - "${DEMO_BIND}:${DEMO_HTTP_PORT}:5000"

@@ -1,0 +1,5 @@
+• Hints on the real screens: the element to use is highlighted and a hand shows the gesture.
+• Language chosen inside the app (Phone / English / Română).
+• "Arrange your cameras" after setup.
+• One address by default; tick "Different address when away" only if you use another one.
+• Fix: a right-column camera without a left partner showed on the left.

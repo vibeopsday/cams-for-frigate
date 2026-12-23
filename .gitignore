@@ -1,0 +1,14 @@
+.cache/
+dist/
+local.env
+*.jks
+*.keystore
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+.idea/
+*.iml
+# A local Frigate server, if there is one
+frigate/
+android/.kotlin/

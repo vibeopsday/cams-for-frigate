@@ -1,0 +1,6 @@
+First public release.
+• Guided setup: type only the IP or name; plain-language help when something is wrong.
+• Self-signed certificates: confirmed once by fingerprint, then only that one is accepted.
+• Optional away-from-home address, chosen automatically.
+• Short tour of the gestures (Settings > How to use).
+• English and Romanian.

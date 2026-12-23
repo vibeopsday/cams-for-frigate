@@ -1,0 +1,4 @@
+• Pornire mult mai rapidă: sesiunea de login e păstrată criptat pe telefon (doar cu https), deci redeschiderea nu mai cere un login nou.
+• Când e nevoie de login, se face unul singur.
+• Verificarea adresei de acasă nu mai trimite sesiunea.
+• Reparat: un antet video defect primit de la server putea închide aplicația.

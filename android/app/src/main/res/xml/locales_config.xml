@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Languages of the app, so Android 13+ lets the user pick one in Settings > Apps > Language. English is the base. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="ro" />
+</locale-config>

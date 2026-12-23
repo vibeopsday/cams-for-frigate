@@ -1,0 +1,73 @@
+# Demo Frigate: five looping clips stand in for cameras. CPU detector, no MQTT, no hardware.
+mqtt:
+  enabled: false
+detectors:
+  cpu:
+    type: cpu
+auth:
+  enabled: true
+go2rtc:
+  ffmpeg:
+    # Read a file at real speed, forever.
+    file_loop: "-re -stream_loop -1 -i {input}"
+  streams:
+    avenue: ffmpeg:/clips/avenue.mp4#input=file_loop#video=copy
+    square: ffmpeg:/clips/square.mp4#input=file_loop#video=copy
+    harbour: ffmpeg:/clips/harbour.mp4#input=file_loop#video=copy
+    highway: ffmpeg:/clips/highway.mp4#input=file_loop#video=copy
+    backyard: ffmpeg:/clips/backyard.mp4#input=file_loop#video=copy
+record:
+  enabled: true
+  retain:
+    days: 1
+  alerts:
+    retain:
+      days: 1
+  detections:
+    retain:
+      days: 1
+snapshots:
+  enabled: true
+objects:
+  track: [person, car, dog]
+# The clips are not all from a fixed camera: a slightly shaking picture "moves" almost everywhere, which Frigate
+# would ignore as lightning. Off for the demo, with a higher pixel threshold against the shake itself.
+motion:
+  lightning_threshold: 1.0
+  threshold: 40
+detect:
+  enabled: true
+  width: 640
+  height: 360
+  fps: 5
+cameras:
+  avenue:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/avenue
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  square:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/square
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  harbour:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/harbour
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  highway:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/highway
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  backyard:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/backyard
+          input_args: preset-rtsp-restream
+          roles: [detect, record]

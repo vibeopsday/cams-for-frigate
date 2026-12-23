@@ -1,0 +1,2 @@
+• Reparat: cu o adresă http://, parola putea ajunge la alt aparat cu aceeași adresă, în altă rețea. Aplicația verifică acum întâi că acolo răspunde Frigate.
+• Adresele https nu erau afectate.

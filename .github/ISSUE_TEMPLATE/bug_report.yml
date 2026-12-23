@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open a camera\n2. Drag the timeline back\n3. ..."
+  - type: input
+    id: app
+    attributes:
+      label: App version (Settings, bottom)
+    validations:
+      required: true
+  - type: input
+    id: frigate
+    attributes:
+      label: Frigate version (from /api/version)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+  - type: dropdown
+    id: access
+    attributes:
+      label: How does the phone reach Frigate?
+      options:
+        - Frigate's own https port (8971)
+        - Frigate's http port (5000)
+        - Through a reverse proxy
+        - Away address (VPN or public address)

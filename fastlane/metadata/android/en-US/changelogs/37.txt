@@ -1,0 +1,4 @@
+• Much faster start: the login session is kept on the phone, encrypted (https only), so opening the app again needs no new login.
+• When a login is needed, only one is made.
+• The home address check no longer sends the login session.
+• Fix: a broken video header from the server could crash the app.

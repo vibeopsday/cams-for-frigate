@@ -1,0 +1,2 @@
+• Fix: with an http:// address, the password could go to another device with the same address at another network. The app now checks first that Frigate answers there.
+• https addresses were not affected.

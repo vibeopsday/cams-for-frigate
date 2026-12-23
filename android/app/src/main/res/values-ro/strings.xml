@@ -1,0 +1,165 @@
+<resources>
+    <!-- Romanian. The app name stays the same. -->
+    <!-- Guided setup -->
+    <string name="setup_title">Conectare la Frigate</string>
+    <string name="setup_hint">Scrie adresa serverului Frigate. Ajunge IP-ul sau numele: aplicația găsește singură portul.</string>
+    <string name="setup_server">Server (IP, nume sau adresă)</string>
+    <string name="setup_username">Utilizator (gol dacă nu are login)</string>
+    <string name="setup_password">Parolă</string>
+    <string name="setup_connect">Conectare</string>
+    <string name="setup_checking">Caut Frigate la %1$s…</string>
+    <string name="setup_invalid_address">Scrie un IP, un nume sau o adresă, de exemplu 192.168.1.20 sau frigate.local.</string>
+    <string name="check_found">Frigate găsit la %1$s</string>
+    <string name="check_secure">Conexiune securizată</string>
+    <string name="check_signed_in">Autentificat</string>
+    <string name="error_nothing_answered">Niciun server Frigate nu a răspuns la %1$s. Telefonul e în aceeași rețea, adresa e corectă și Frigate rulează?</string>
+    <string name="error_not_frigate">Ceva răspunde la %1$s, dar nu API-ul Frigate. Frigate încă pornește, sau e un reverse proxy ori altă aplicație?</string>
+    <string name="error_wrong_login">Utilizator sau parolă greșită.</string>
+    <string name="error_needs_login">Serverul cere utilizator și parolă.</string>
+    <string name="trust_title">Ai încredere în acest server?</string>
+    <string name="trust_text">Frigate folosește un certificat propriu. Aplicația îl va ține minte pe acesta și va refuza orice alt certificat.</string>
+    <string name="trust_fingerprint">Amprenta certificatului (SHA-256)</string>
+    <string name="trust_accept">Am încredere</string>
+    <string name="cancel">Anulează</string>
+    <string name="error_login_over_http">Serverul cere parola pe o conexiune necriptată. Scrie adresa cu http:// în față ca să permiți asta, sau folosește https.</string>
+    <string name="remote_hint">Adresa pe care o folosești în afara rețelei de acasă, de exemplu https://cams.example.org. Aplicația trece singură pe ea când adresa de acasă nu răspunde.</string>
+    <string name="remote_label">Adresa când sunt plecat</string>
+    <string name="skip">Sari peste</string>
+    <string name="save">Salvează</string>
+    <string name="save_anyway">Salvează oricum</string>
+    <string name="error_remote_invalid">Scrie o adresă validă, diferită de cea de acasă.</string>
+    <string name="error_remote_https">Adresa din afara casei trebuie să înceapă cu https:// (prin ea trece parola pe internet).</string>
+    <string name="error_remote_unreachable">Nu a răspuns de aici. E normal în unele rețele de acasă; salveaz-o oricum dacă ești sigur că e corectă.</string>
+    <string name="error_remote_untrusted">Adresa din afara casei are nevoie de un certificat în care telefonul are încredere (de exemplu de la Let\'s Encrypt).</string>
+    <string name="error_away_needs_login">Adresa din afara casei cere login, dar adresa de acasă a fost configurată fără. Configurează din nou cu adresa https:// și cu utilizatorul și parola.</string>
+    <string name="settings_using_home">Se folosește adresa de acasă</string>
+    <string name="settings_using_away">Se folosește adresa din afara casei: %1$s</string>
+    <!-- Tour -->
+    <!-- Common -->
+    <string name="back">Înapoi</string>
+    <string name="retry">Reîncearcă</string>
+    <string name="refresh">Reîncarcă</string>
+    <string name="settings">Setări</string>
+    <string name="live">Live</string>
+    <string name="play">Redă</string>
+    <string name="pause">Pauză</string>
+    <string name="full_screen">Ecran complet</string>
+    <string name="exit_full_screen">Ieși din ecran complet</string>
+    <string name="zoom_out">Micșorează cronologia</string>
+    <string name="zoom_in">Mărește cronologia</string>
+    <string name="loading">Se încarcă…</string>
+    <string name="error_generic">Ceva nu a mers.</string>
+    <plurals name="check_cameras">
+        <item quantity="one">%1$d cameră găsită</item>
+        <item quantity="few">%1$d camere găsite</item>
+        <item quantity="other">%1$d de camere găsite</item>
+    </plurals>
+    <!-- Live -->
+    <plurals name="live_online">
+        <item quantity="one">%1$d din %2$d cameră online</item>
+        <item quantity="few">%1$d din %2$d camere online</item>
+        <item quantity="other">%1$d din %2$d de camere online</item>
+    </plurals>
+    <plurals name="live_count">
+        <item quantity="one">%1$d cameră</item>
+        <item quantity="few">%1$d camere</item>
+        <item quantity="other">%1$d de camere</item>
+    </plurals>
+    <string name="no_cameras">Nicio cameră configurată.</string>
+    <string name="latest_activity">Activitate recentă</string>
+    <string name="see_all">Vezi tot</string>
+    <string name="no_recent_alerts">Nicio alertă în ultimele 24 de ore.</string>
+    <string name="reconnecting">Se reconectează…</string>
+    <string name="age_just_now">chiar acum</string>
+    <plurals name="age_minutes">
+        <item quantity="one">acum %1$d min</item>
+        <item quantity="few">acum %1$d min</item>
+        <item quantity="other">acum %1$d de min</item>
+    </plurals>
+    <plurals name="age_hours">
+        <item quantity="one">acum %1$d oră</item>
+        <item quantity="few">acum %1$d ore</item>
+        <item quantity="other">acum %1$d de ore</item>
+    </plurals>
+    <plurals name="age_days">
+        <item quantity="one">acum %1$d zi</item>
+        <item quantity="few">acum %1$d zile</item>
+        <item quantity="other">acum %1$d de zile</item>
+    </plurals>
+    <string name="live_unavailable">Video live indisponibil (%1$s).</string>
+    <string name="decoder_failed">Telefonul nu a putut porni un decodor pentru streamul trimis de server (poate folosi un codec sau un profil nesuportat). Se arată în schimb o imagine reîmprospătată.</string>
+    <!-- Recordings -->
+    <string name="no_recordings_for">Nicio înregistrare pentru %1$s.</string>
+    <string name="no_recordings">Nu s-au găsit înregistrări.</string>
+    <string name="go_live">Treci pe live</string>
+    <string name="video_unavailable">Video indisponibil (%1$s).</string>
+    <string name="go_to_date">Mergi la dată</string>
+    <string name="no_picture">Fără imagine</string>
+    <!-- Events -->
+    <string name="events_title">Evenimente</string>
+    <string name="events_hint">Glisează un card spre dreapta ca să vezi ce s-a întâmplat</string>
+    <string name="filter_all">Toate</string>
+    <string name="no_alerts_found">Nu s-au găsit alerte.</string>
+    <string name="load_more">Încarcă mai multe</string>
+    <string name="preview_unavailable">Previzualizare indisponibilă (%1$s)</string>
+    <string name="in_progress">în desfășurare</string>
+    <!-- Settings -->
+    <string name="settings_server">Server Frigate</string>
+    <string name="status_connected">Conectat</string>
+    <string name="status_unreachable">Indisponibil</string>
+    <string name="status_checking">Se verifică…</string>
+    <string name="signed_in_as">Autentificat ca %1$s</string>
+    <string name="trusted_certificate">Certificat de încredere %1$s…</string>
+    <string name="change">Schimbă</string>
+    <string name="live_layout">Aranjare Live</string>
+    <string name="live_layout_hint">Trage o cameră ca s-o muți sau s-o treci în cealaltă coloană.</string>
+    <string name="column_left">Stânga</string>
+    <string name="column_right">Dreapta</string>
+    <string name="reset_layout">Revino la aranjarea automată</string>
+    <string name="portrait">Portret</string>
+    <string name="move_camera">Mută %1$s</string>
+    <string name="swipe_order">Ordinea la glisare</string>
+    <string name="swipe_order_custom">Ordinea camerelor când glisezi stânga-dreapta pe ecran complet.</string>
+    <string name="swipe_order_follows">Urmează aranjarea Live. Trage o cameră ca să alegi propria ordine.</string>
+    <string name="follow_layout">Urmează aranjarea Live</string>
+    <!-- Errors from the server connection -->
+    <string name="err_unreachable">Serverul nu poate fi contactat (%1$s).</string>
+    <string name="err_certificate_changed">Certificatul serverului s-a schimbat. Dacă l-ai înlocuit tu, configurează serverul din nou (Setări > Schimbă); altfel, cineva ar putea intercepta conexiunea.</string>
+    <string name="err_not_authorized">Neautorizat (%1$s). Verifică utilizatorul și parola în Setări > Schimbă.</string>
+    <string name="err_server">Serverul a răspuns cu o eroare (%1$s).</string>
+    <string name="err_empty">Serverul a trimis un răspuns gol.</string>
+    <string name="err_not_frigate">Răspunsul serverului nu e API-ul Frigate.</string>
+    <string name="err_password_storage">Telefonul nu a putut păstra parola în siguranță (%1$s).</string>
+    <!-- Object labels -->
+    <string name="label_alert">Alertă</string>
+    <string name="label_person">Persoană</string>
+    <string name="label_car">Mașină</string>
+    <string name="label_truck">Camion</string>
+    <string name="label_bus">Autobuz</string>
+    <string name="label_motorcycle">Motocicletă</string>
+    <string name="label_bicycle">Bicicletă</string>
+    <string name="label_dog">Câine</string>
+    <string name="label_cat">Pisică</string>
+    <string name="label_bird">Pasăre</string>
+    <string name="label_horse">Cal</string>
+    <string name="label_package">Colet</string>
+    <string name="label_face">Față</string>
+    <string name="label_license_plate">Număr de înmatriculare</string>
+    <string name="away_toggle">Altă adresă când sunt plecat</string>
+    <string name="away_edit">Adresa când sunt plecat</string>
+    <string name="where_summary_everywhere">Aceeași adresă peste tot</string>
+    <string name="where_summary_both">Acasă: %1$s · Plecat: %2$s</string>
+    <string name="language">Limbă</string>
+    <string name="language_phone">Limba telefonului</string>
+    <string name="arrange_title">Aranjează-ți camerele</string>
+    <string name="arrange_hint">Trage o cameră sus, jos sau în cealaltă coloană: Live le arată la fel. Poți schimba asta oricând din Setări.</string>
+    <string name="done">Gata</string>
+    <string name="hint_open_camera">Atinge o cameră ca s-o deschizi</string>
+    <string name="hint_swipe_cameras">Glisează stânga sau dreapta ca să treci la altă cameră</string>
+    <string name="hint_drag_timeline">Trage cronologia spre dreapta ca să te întorci în timp</string>
+    <string name="hint_back_to_live">Atinge Live ca să revii la imaginea live</string>
+    <string name="hint_preview_alert">Glisează o alertă spre dreapta ca să-i vezi clipul aici</string>
+    <string name="hint_skip">Sari peste</string>
+    <string name="hint_skip_all">Sari peste toate</string>
+    <string name="settings_show_hints">Arată din nou indicațiile</string>
+</resources>

@@ -1,0 +1,5 @@
+• Indicații pe ecranele reale: elementul de folosit e evidențiat și o mână arată gestul.
+• Limba aleasă din aplicație (telefon / English / Română).
+• „Aranjează-ți camerele” după configurare.
+• O singură adresă implicit; bifezi „Altă adresă când sunt plecat” doar dacă folosești alta.
+• Reparat: o cameră din coloana dreaptă fără pereche în stânga apărea în stânga.

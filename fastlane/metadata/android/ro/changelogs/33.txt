@@ -1,0 +1,6 @@
+Prima versiune publică.
+• Configurare ghidată: scrii doar IP-ul sau numele; explicații pe înțeles când ceva nu merge.
+• Certificate proprii: confirmate o dată după amprentă, apoi e acceptat doar acela.
+• Adresă opțională pentru când ești plecat, aleasă automat.
+• Tur scurt al gesturilor (Setări > Cum se folosește).
+• Engleză și română.

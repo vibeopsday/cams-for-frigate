@@ -1,0 +1,4 @@
+<resources>
+    <!-- Name of the preview build (scripts/build.sh with the preview option), so it is told apart from the released app. -->
+    <string name="app_name" translatable="false">Cams Preview</string>
+</resources>

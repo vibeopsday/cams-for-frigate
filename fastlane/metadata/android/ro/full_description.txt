@@ -1,0 +1,22 @@
+<p>Cams for Frigate este o aplicație Android pentru propriul tău server <a href="https://frigate.video">Frigate</a>. Vorbește doar cu serverul tău: fără cloud, fără cont, fără urmărire, fără servicii Google.</p>
+
+<p><b>Ce primești</b></p>
+<ul>
+<li>Imagine live de la toate camerele, într-o grilă care le urmează forma, cu camerele care au o alertă în desfășurare evidențiate.</li>
+<li>Pagini de cameră pe tot ecranul: glisează stânga sau dreapta ca să schimbi camera.</li>
+<li>O cronologie sub imaginea live: trage-o înapoi ca să vezi înregistrările, cu alertele marcate pe ea.</li>
+<li>Lista de alerte cu filtre pe cameră; glisează o alertă spre dreapta ca să vezi pe loc un clip scurt.</li>
+<li>Prima pornire ghidată: scrii doar IP-ul sau numele serverului. Aplicația găsește adresa, îți spune pe înțeles ce nu merge, dacă e cazul, și te întreabă o singură dată înainte să aibă încredere într-un certificat propriu (apoi îl acceptă doar pe acela).</li>
+<li>O singură adresă, implicit; bifezi „Altă adresă când sunt plecat” dacă afară folosești alta: aplicația trece singură pe ea când adresa de acasă nu răspunde, și înapoi când răspunde.</li>
+<li>Indicații pe ecranele reale, prima dată: elementul de folosit e evidențiat și o mână arată gestul.</li>
+<li>Aranjezi camerele în cele două coloane ale grilei Live.</li>
+<li>Engleză și română, alese din aplicație.</li>
+</ul>
+
+<p><b>Confidențialitate</b></p>
+<p>Aplicația se conectează doar la adresele pe care le introduci. Nu trimite nimic altundeva și nu conține statistici, reclame sau raportare de erori. Parola și sesiunea de login sunt păstrate criptat pe telefon.</p>
+
+<p><b>Cerințe</b></p>
+<p>Un server Frigate (testat cu Frigate 0.18) și Android 8.0 sau mai nou. Aplicația nu trimite notificări.</p>
+
+<p>Fără legătură cu proiectul Frigate.</p>
