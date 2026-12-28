@@ -22,7 +22,14 @@ data class ReviewItem(
     val labels: List<String>,
     val zones: List<String>,
     val thumbEventId: String?,
+    /** Whether this Frigate user has already seen it. True when the server does not say. */
+    val viewed: Boolean = true,
 )
+
+/** How many alerts a day has, and how many of them this Frigate user has seen. */
+data class AlertDay(val total: Int, val viewed: Int) {
+    val new: Int get() = (total - viewed).coerceAtLeast(0)
+}
 
 data class RecordingHour(val hour: Int, val events: Int, val durationSec: Int)
 

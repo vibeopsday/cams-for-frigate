@@ -27,9 +27,10 @@ class DomainTest {
     @Test fun urls() {
         val u = FrigateUrls("http://h:5000")
         // Only alerts are used.
-        assertEquals("http://h:5000/api/review?severity=alert&limit=30", u.review(30, null))
-        assertEquals("http://h:5000/api/review?severity=alert&limit=30&cameras=Cam01,front+door", u.review(30, null, listOf("Cam01", "front door")))
-        assertEquals("http://h:5000/api/review?severity=alert&limit=30&before=7&cameras=Cam02", u.review(30, 7, setOf("Cam02")))
+        // Without "after" Frigate answers with the last 24 hours only, and it reads 0 as missing.
+        assertEquals("http://h:5000/api/review?severity=alert&after=1&limit=30", u.review(30, null))
+        assertEquals("http://h:5000/api/review?severity=alert&after=1&limit=30&cameras=Cam01,front+door", u.review(30, null, listOf("Cam01", "front door")))
+        assertEquals("http://h:5000/api/review?severity=alert&after=1&limit=30&before=7&cameras=Cam02", u.review(30, 7, setOf("Cam02")))
         assertEquals("http://h:5000/vod/front%20door/start/10/end/20/index.m3u8", u.vod("front door", 10, 20))
         assertEquals("http://h:5000/live/mse/api/ws?src=front+door", u.liveMse("front door"))
         assertEquals("http://h:5000/api/cam/recordings/summary?timezone=Europe%2FBucharest", u.recordingsSummary("cam", "Europe/Bucharest"))

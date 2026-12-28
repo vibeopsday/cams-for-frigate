@@ -1,5 +1,6 @@
 package app.cams.client.data
 
+import app.cams.client.domain.AlertDay
 import app.cams.client.domain.RecordingDay
 import app.cams.client.domain.LiveStream
 import app.cams.client.domain.RecordingHour
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
 
@@ -46,9 +48,26 @@ object FrigateJson {
                 labels = (data.strings("objects") + data.strings("sub_labels")).distinct(),
                 zones = data.strings("zones"),
                 thumbEventId = detections.firstOrNull(),
+                viewed = (o["has_been_reviewed"] as? JsonPrimitive)?.content?.let { it != "false" && it != "0" } ?: true,
             )
         }
     }
+
+    /** The days with alerts; other entries of the answer (such as "last24Hours") are left out. */
+    fun parseAlertDays(text: String): Map<LocalDate, AlertDay> {
+        val days = json.parseToJsonElement(text) as? JsonObject ?: return emptyMap()
+        return days.mapNotNull { (key, value) ->
+            val day = try { LocalDate.parse(key) } catch (_: Exception) { return@mapNotNull null }
+            val o = value as? JsonObject ?: return@mapNotNull null
+            val total = o.num("total_alert")?.toInt() ?: 0
+            if (total == 0) null else day to AlertDay(total, o.num("reviewed_alert")?.toInt() ?: 0)
+        }.toMap()
+    }
+
+    fun viewedBody(ids: List<String>): String = buildJsonObject {
+        put("ids", JsonArray(ids.map(::JsonPrimitive)))
+        put("reviewed", JsonPrimitive(true))
+    }.toString()
 
     /** camera -> `cameras.<name>.camera_fps` of the statistics; cameras without the field are left out. */
     fun parseCameraFps(text: String): Map<String, Float> {

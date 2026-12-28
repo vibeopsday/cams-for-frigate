@@ -27,7 +27,7 @@ private const val RECORDINGS_DEFER_MS = 1500L
  * the moment being watched.
  */
 @Composable
-fun CameraScreen(connection: Connection, cameras: List<String>, startIndex: Int, startTime: Long?, onClose: () -> Unit) {
+fun CameraScreen(connection: Connection, cameras: List<String>, startIndex: Int, startTime: Long?, newAlert: Boolean, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     var index by remember { mutableIntStateOf(startIndex.coerceIn(0, cameras.lastIndex)) }
     var recordedAt by remember { mutableStateOf(startTime) }   // null means live
@@ -54,6 +54,8 @@ fun CameraScreen(connection: Connection, cameras: List<String>, startIndex: Int,
             RecordedPlayer(
                 connection, cameras[index], timelineData, recordedAt ?: lastRecordedAt, zoom,
                 onZoomChange = { zoom = it },
+                // Said of the alert that was opened, so not after moving to another camera.
+                newAlert = newAlert && index == startIndex,
                 onClose = onClose,
                 onGoLive = { hints?.markSeen(Hint.BACK_TO_LIVE); recordedAt = null },
                 onSwipeCamera = { direction, time ->

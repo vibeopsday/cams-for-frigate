@@ -78,7 +78,7 @@ import app.cams.client.domain.LiveLayout
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(connection: Connection, onChangeServer: () -> Unit, onConfigChanged: (ServerConfig) -> String?, onShowHints: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(connection: Connection, onChangeServer: () -> Unit, onConfigChanged: (ServerConfig) -> String?, onShowHints: () -> Unit, onShowLog: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             BackHeader(stringResource(R.string.settings), onBack)
@@ -101,6 +101,7 @@ fun SettingsScreen(connection: Connection, onChangeServer: () -> Unit, onConfigC
                     LanguageButton()
                 }
                 OutlinedButton(onClick = onShowHints, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_show_hints)) }
+                OutlinedButton(onClick = onShowLog, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.log_title)) }
             }
             Text(
                 "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}",

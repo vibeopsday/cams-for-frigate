@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +72,7 @@ private data class PendingTrust(val address: String, val fingerprint: String)
  * words with what to do, and asks once before trusting a self-signed certificate.
  */
 @Composable
-fun SetupScreen(initialAddress: String, save: (ServerConfig) -> Unit, onConnected: (ServerConfig) -> Unit) {
+fun SetupScreen(initialAddress: String, save: (ServerConfig) -> Unit, onConnected: (ServerConfig) -> Unit, onShowLog: () -> Unit) {
     // Kept across a language change (the activity is recreated); the password is not, so it never goes into saved state.
     var address by rememberSaveable { mutableStateOf(initialAddress) }
     var username by rememberSaveable { mutableStateOf("") }
@@ -238,6 +239,8 @@ fun SetupScreen(initialAddress: String, save: (ServerConfig) -> Unit, onConnecte
         }) {
             Text(stringResource(if (silentAway != null) R.string.save_anyway else R.string.setup_connect))
         }
+        // Here too: a phone that cannot connect never gets to Settings.
+        if (lines.any { !it.ok }) TextButton(onClick = onShowLog, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.log_title)) }
     }
 }
 

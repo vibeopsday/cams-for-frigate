@@ -66,7 +66,6 @@
     <string name="no_cameras">No cameras configured.</string>
     <string name="latest_activity">Latest activity</string>
     <string name="see_all">See all</string>
-    <string name="no_recent_alerts">No alerts in the last 24 hours.</string>
     <string name="reconnecting">Reconnecting…</string>
     <string name="age_just_now">just now</string>
     <plurals name="age_minutes">
@@ -92,10 +91,8 @@
     <string name="no_picture">No picture</string>
     <!-- Events -->
     <string name="events_title">Events</string>
-    <string name="events_hint">Swipe a card right to preview what happened</string>
     <string name="filter_all">All</string>
     <string name="no_alerts_found">No alerts found.</string>
-    <string name="load_more">Load more</string>
     <string name="preview_unavailable">Preview unavailable (%1$s)</string>
     <string name="in_progress">in progress</string>
     <!-- Settings -->
@@ -159,4 +156,34 @@
     <string name="hint_skip">Skip</string>
     <string name="hint_skip_all">Skip all</string>
     <string name="settings_show_hints">Show hints again</string>
+    <!-- Name under the icon: the full one does not fit there -->
+    <string name="launcher_name" translatable="false">Cams</string>
+    <string name="new_badge">New</string>
+    <string name="mark_all_viewed">Mark all as viewed</string>
+    <string name="marking">Marking…</string>
+    <string name="mark_all_confirm">Mark as viewed</string>
+    <string name="mark_all_text">All new alerts, also the ones not loaded here, will be marked as reviewed in Frigate for your user. This cannot be undone in the app.</string>
+    <string name="mark_all_text_cameras">All new alerts of %1$s, also the ones not loaded here, will be marked as reviewed in Frigate for your user. This cannot be undone in the app.</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="from_day">From %1$s</string>
+    <string name="back_to_latest">Back to latest</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="calendar_events">Events</string>
+    <string name="calendar_new">New events</string>
+    <string name="log_title">Problem log</string>
+    <string name="log_about">What went wrong lately, to attach to a bug report. It is kept only on this phone and leaves it only if you share or save it. Addresses, names, passwords and camera names are taken out; please read it before posting it.</string>
+    <string name="log_share">Share</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_saved">Saved.</string>
+    <string name="log_not_saved">The file could not be saved.</string>
+    <plurals name="new_count">
+        <item quantity="one">%1$s new</item>
+        <item quantity="other">%1$s new</item>
+    </plurals>
+    <plurals name="day_events">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
 </resources>

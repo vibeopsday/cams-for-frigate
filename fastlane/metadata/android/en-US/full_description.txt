@@ -5,7 +5,7 @@
 <li>Live view of all cameras in a grid that follows their shape, with the cameras that have an alert going on highlighted.</li>
 <li>Full-screen camera pages: swipe left or right to change camera.</li>
 <li>A timeline under the live picture: drag it back to watch the recordings, with alerts marked on it.</li>
-<li>Alerts list with filters per camera; swipe an alert to the right to play a short clip of it in place.</li>
+<li>Alerts by day, with filters per camera and a calendar to jump to a date; the ones you have not opened are marked "New". Swipe an alert to the right to play a short clip of it in place.</li>
 <li>Guided first start: type only the IP or name of your server. The app finds the address, tells you in plain words what is wrong if something is, and asks once before trusting a self-signed certificate (it then accepts only that certificate).</li>
 <li>One address by default; tick "Different address when away" if you use another one outside home: the app switches to it by itself when the home address does not answer, and back when it does.</li>
 <li>Hints on the real screens the first time: the element to use is highlighted and a hand shows the gesture.</li>
@@ -14,7 +14,7 @@
 </ul>
 
 <p><b>Privacy</b></p>
-<p>The app connects only to the addresses you enter. It sends nothing anywhere else and contains no analytics, ads or crash reporters. Your password and login session are stored encrypted on the phone.</p>
+<p>The app connects only to the addresses you enter. It sends nothing anywhere else and contains no analytics, ads or crash reporters. A small problem log stays on the phone and leaves it only if you share or save it. Your password and login session are stored encrypted on the phone.</p>
 
 <p><b>Needs</b></p>
 <p>A Frigate server (tested with Frigate 0.18) and Android 8.0 or newer. The app never sends notifications.</p>

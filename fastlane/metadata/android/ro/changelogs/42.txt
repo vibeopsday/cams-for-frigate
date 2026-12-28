@@ -1,0 +1,5 @@
+• Evenimente arată toate alertele din Frigate, pe zile; cele vechi se încarcă la derulare.
+• Calendar ca să sari la o dată.
+• „Nou” pe alertele nedeschise, păstrat în Frigate; „Marchează tot ca văzut”.
+• Jurnal de probleme pentru raportarea erorilor; pleacă de pe telefon doar dacă îl trimiți.
+• Nume mai scurt sub iconiță: Cams.

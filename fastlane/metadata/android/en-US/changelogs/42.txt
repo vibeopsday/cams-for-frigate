@@ -1,0 +1,5 @@
+• Events shows all the alerts Frigate has, grouped by day; older ones load as you scroll.
+• Calendar to jump to a date.
+• "New" on alerts you have not opened, kept in Frigate; "Mark all as viewed".
+• Problem log for bug reports; it leaves the phone only if you share it.
+• Shorter name under the icon: Cams.

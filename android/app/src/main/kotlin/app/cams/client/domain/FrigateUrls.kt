@@ -13,12 +13,24 @@ class FrigateUrls(private val base: String) {
 
     fun go2rtcStreams() = "$base/api/go2rtc/streams"
 
-    /** Alerts only. [cameras] empty means all cameras; Frigate expects them comma-separated. */
-    fun review(limit: Int, before: Long?, cameras: Collection<String> = emptyList()): String {
+    /**
+     * Alerts only. [cameras] empty means all cameras; Frigate expects them comma-separated. "after" is always sent:
+     * without it Frigate goes back 24 hours only, and it takes 0 as missing.
+     */
+    fun review(limit: Int, before: Long?, cameras: Collection<String> = emptyList(), onlyNew: Boolean = false): String {
         val b = before?.let { "&before=$it" } ?: ""
         val c = if (cameras.isEmpty()) "" else "&cameras=" + cameras.joinToString(",") { enc(it) }
-        return "$base/api/review?severity=alert&limit=$limit$b$c"
+        val r = if (onlyNew) "&reviewed=0" else ""
+        return "$base/api/review?severity=alert&after=1&limit=$limit$b$c$r"
     }
+
+    /** Alerts per day, all and viewed ones. */
+    fun reviewSummary(timezone: String, cameras: Collection<String> = emptyList()): String {
+        val c = if (cameras.isEmpty()) "" else "&cameras=" + cameras.joinToString(",") { enc(it) }
+        return "$base/api/review/summary?timezone=${enc(timezone)}$c"
+    }
+
+    fun reviewsViewed() = "$base/api/reviews/viewed"
 
     /** Server statistics, including the frame rate of every camera. */
     fun stats() = "$base/api/stats"

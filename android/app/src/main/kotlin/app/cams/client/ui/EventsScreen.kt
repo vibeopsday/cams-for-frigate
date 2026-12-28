@@ -3,7 +3,17 @@ package app.cams.client.ui
 import app.cams.client.domain.HintPlace
 import app.cams.client.domain.Hint
 import app.cams.client.R
+import android.text.format.DateFormat
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -61,20 +70,23 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import app.cams.client.data.ApiException
 import app.cams.client.data.Connection
-import app.cams.client.domain.Playback
+import app.cams.client.domain.AlertDay
+import app.cams.client.domain.appendOlder
+import app.cams.client.domain.endOfDay
+import app.cams.client.domain.groupByDay
 import app.cams.client.domain.ReviewItem
 import app.cams.client.domain.mergeLatest
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 private const val PAGE_SIZE = 30
 private const val REFRESH_MS = 20_000L
 private const val RETRY_MS = 10_000L
 private const val SWIPE_THRESHOLD_DP = 60f
-private val TIME_FORMAT = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+/** The next page is asked for when this many rows are left below the screen. */
+private const val LOAD_AHEAD = 8
 
 /** Kept outside the screen so the list and scroll position survive opening an event and coming back. */
 class EventsState {
@@ -83,7 +95,11 @@ class EventsState {
     var refreshKey by mutableIntStateOf(0)
     /** Cameras to show; empty means all. */
     var cameras by mutableStateOf<Set<String>>(emptySet())
-    var loadedFor by mutableStateOf<Pair<Int, Set<String>>?>(null)
+    /** The list starts at this day and goes back in time; null means the latest alerts. */
+    var fromDay by mutableStateOf<LocalDate?>(null)
+    /** The days with alerts of the chosen cameras; empty until known. */
+    var days by mutableStateOf<Map<LocalDate, AlertDay>>(emptyMap())
+    var loadedFor by mutableStateOf<Triple<Int, Set<String>, LocalDate?>?>(null)
     /** The alert whose preview clip is playing (at most one). */
     var previewId by mutableStateOf<String?>(null)
     val listState = LazyListState()
@@ -91,9 +107,15 @@ class EventsState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: String, time: Long) -> Unit, onBack: () -> Unit) {
+fun EventsScreen(connection: Connection, state: EventsState, viewed: ViewedAlerts, onMarkAll: (cameras: Set<String>) -> Unit, onOpen: (ReviewItem) -> Unit, onBack: () -> Unit) {
+    val zone = remember { ZoneId.systemDefault() }
+    fun start(): Long? = state.fromDay?.let { endOfDay(it, zone) }
     var loading by remember { mutableStateOf(state.loadedFor == null) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The page that failed was an older one: the retry asks for it again and keeps the list.
+    var olderFailed by remember { mutableStateOf(false) }
+    var daysKey by remember { mutableIntStateOf(0) }
+    var pickDay by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val hints = LocalHints.current
     ReportHintPlace(HintPlace.EVENTS, hasAlert = state.items.isNotEmpty())
@@ -107,13 +129,17 @@ fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: St
         error = null
         scope.launch {
             try {
-                val before = if (append) state.items.lastOrNull()?.start else null
+                // One second more: "before" leaves out the alerts of that same second.
+                val before = if (append) state.items.lastOrNull()?.start?.plus(1) else start()
                 val page = connection.api.alerts(before, PAGE_SIZE, cameras)
                 if (mine != loads[0]) return@launch
-                state.items = if (append) state.items + page else page
+                state.items = if (append) appendOlder(state.items, page) else page
                 state.endReached = page.size < PAGE_SIZE
             } catch (e: ApiException) {
-                if (mine == loads[0]) error = Words.error(e)
+                if (mine == loads[0]) {
+                    error = Words.error(e)
+                    olderFailed = append
+                }
             } finally {
                 if (mine == loads[0]) loading = false
             }
@@ -123,15 +149,18 @@ fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: St
     /** Returns null on success, or the reason it failed. */
     suspend fun refreshLatest(): String? {
         val cameras = state.cameras
+        val from = state.fromDay
         try {
-            val fresh = connection.api.alerts(null, PAGE_SIZE, cameras)
-            if (cameras != state.cameras) return null
+            val fresh = connection.api.alerts(start(), PAGE_SIZE, cameras)
+            if (cameras != state.cameras || from != state.fromDay) return null
             val list = state.listState
             val atTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
             val merged = mergeLatest(state.items, fresh, PAGE_SIZE)
             if (merged != state.items) {
+                // Still at the end only if the oldest alert shown is the same one.
+                state.endReached = fresh.size < PAGE_SIZE || (state.endReached && merged.lastOrNull()?.id == state.items.lastOrNull()?.id)
                 state.items = merged
-                if (fresh.size < PAGE_SIZE) state.endReached = true
+                daysKey++
                 if (atTop) list.scrollToItem(0)
             }
             return null
@@ -142,7 +171,7 @@ fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: St
     }
     var pulling by remember { mutableStateOf(false) }
     val resumed by rememberResumed()
-    LaunchedEffect(resumed, state.cameras) {
+    LaunchedEffect(resumed, state.cameras, state.fromDay) {
         if (resumed) {
             while (true) {
                 delay(REFRESH_MS)
@@ -154,30 +183,60 @@ fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: St
     val firstReconnect = remember { reconnect }
     LaunchedEffect(reconnect) {
         if (reconnect != firstReconnect) {
-            if (error != null) loadPage(append = false) else if (!loading) refreshLatest()
+            if (error != null) loadPage(append = olderFailed && state.items.isNotEmpty()) else if (!loading) refreshLatest()
         }
     }
     LaunchedEffect(error) {
         if (error != null) {
             delay(RETRY_MS)
-            if (error != null && !loading) loadPage(append = false)
+            if (error != null && !loading) loadPage(append = olderFailed && state.items.isNotEmpty())
         }
     }
 
-    LaunchedEffect(state.refreshKey, state.cameras) {
-        val key = state.refreshKey to state.cameras
-        if (state.loadedFor != key) {
+    LaunchedEffect(state.refreshKey, state.cameras, state.fromDay) {
+        val key = Triple(state.refreshKey, state.cameras, state.fromDay)
+        // The second case: the screen was left before the first page came.
+        if (state.loadedFor != key || (state.items.isEmpty() && !state.endReached)) {
             state.loadedFor = key
             state.items = emptyList()
             loadPage(append = false)
         }
     }
 
+    LaunchedEffect(state.refreshKey, state.cameras, daysKey, viewed.changes) {
+        // Without them only the counts and the marks in the calendar are missing.
+        try {
+            state.days = connection.api.alertDays(zone.id, state.cameras)
+        } catch (_: ApiException) {
+        }
+    }
+    // Older alerts load by themselves when the end of the list comes near.
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = state.listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) >= info.totalItemsCount - LOAD_AHEAD
+        }
+    }
+    LaunchedEffect(nearEnd, state.items, loading, error) {
+        if (nearEnd && !loading && error == null && state.items.isNotEmpty() && !state.endReached) loadPage(append = true)
+    }
+
+    val today = LocalDate.now(zone)
+    if (pickDay) {
+        AlertCalendar(
+            state.days, selected = state.fromDay ?: today, today = today,
+            onPick = { day -> pickDay = false; state.fromDay = day.takeIf { it < today } },
+            onDismiss = { pickDay = false },
+        )
+    }
     Column(Modifier.fillMaxSize()) {
-        BackHeader(stringResource(R.string.events_title), onBack, stringResource(R.string.events_hint)) {
+        BackHeader(stringResource(R.string.events_title), onBack) {
+            IconButton(onClick = { pickDay = true }) { Icon(Icons.Calendar, contentDescription = stringResource(R.string.go_to_date)) }
             IconButton(onClick = { state.refreshKey++ }) { Icon(Icons.Refresh, contentDescription = stringResource(R.string.refresh)) }
         }
         CameraFilter(connection, state)
+        NewAlertsRow(state, viewed, onMarkAll)
+        state.fromDay?.let { FromDayBar(it, today) { state.fromDay = null } }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         // Pulling down while at the top refreshes the list (new events are merged in, the rest stays).
         PullToRefreshBox(
@@ -191,29 +250,89 @@ fun EventsScreen(connection: Connection, state: EventsState, onOpen: (camera: St
             },
             modifier = Modifier.weight(1f),
         ) {
+        val groups = remember(state.items) { groupByDay(state.items, zone) }
         LazyColumn(state = state.listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
             if (!loading && state.items.isEmpty() && error == null) {
                 item { Text(stringResource(R.string.no_alerts_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            items(state.items, key = { it.id }) { item ->
-                EventCard(
-                    connection, item, previewing = state.previewId == item.id,
-                    onSwipeRight = {
-                        hints?.markSeen(Hint.PREVIEW_ALERT)
-                        state.previewId = if (state.previewId == item.id) null else item.id
-                    },
-                    onPreviewStopped = { if (state.previewId == item.id) state.previewId = null },
-                    onOpen = onOpen,
-                    modifier = if (item.id == state.items.first().id) Modifier.hintTarget(Hint.PREVIEW_ALERT) else Modifier,
-                )
+            for ((day, alerts) in groups) {
+                item(key = "day:$day") { DayHeader(day, today, state.days[day]?.total) }
+                items(alerts, key = { it.id }) { item ->
+                    EventCard(
+                        connection, item, isNew = viewed.isNew(item), previewing = state.previewId == item.id,
+                        onSwipeRight = {
+                            hints?.markSeen(Hint.PREVIEW_ALERT)
+                            state.previewId = if (state.previewId == item.id) null else item.id
+                        },
+                        onPreviewStopped = { if (state.previewId == item.id) state.previewId = null },
+                        onOpen = onOpen,
+                        modifier = if (item.id == state.items.first().id) Modifier.hintTarget(Hint.PREVIEW_ALERT) else Modifier,
+                    )
+                }
             }
             if (loading) item { LoadingBox() }
-            else if (state.items.isNotEmpty() && !state.endReached) item {
-                FilledTonalButton(onClick = { loadPage(append = true) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.load_more)) }
-            }
         }
         }
     }
+}
+
+/** How many alerts are new, and the button that marks them all as viewed (for the chosen cameras). */
+@Composable
+private fun NewAlertsRow(state: EventsState, viewed: ViewedAlerts, onMarkAll: (cameras: Set<String>) -> Unit) {
+    val new = state.days.values.sumOf { it.new }
+    var asking by remember { mutableStateOf(false) }
+    viewed.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+    if (new == 0 && !viewed.markingAll) return
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(newCountText(new), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        TextButton(enabled = !viewed.markingAll, onClick = { asking = true }) { Text(stringResource(if (viewed.markingAll) R.string.marking else R.string.mark_all_viewed)) }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.mark_all_viewed)) },
+        text = { Text(if (state.cameras.isEmpty()) stringResource(R.string.mark_all_text) else stringResource(R.string.mark_all_text_cameras, state.cameras.sorted().joinToString())) },
+        confirmButton = {
+            TextButton(onClick = {
+                asking = false
+                onMarkAll(state.cameras)
+            }) { Text(stringResource(R.string.mark_all_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Says that the list starts in the past, and leads back. */
+@Composable
+private fun FromDayBar(day: LocalDate, today: LocalDate, onLatest: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer).clickable(role = Role.Button, onClick = onLatest)
+            .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.from_day, dayText(day, today)), color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.back_to_latest), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun DayHeader(day: LocalDate, today: LocalDate, total: Int?) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+        val title = when (day) {
+            today -> stringResource(R.string.today)
+            today.minusDays(1) -> stringResource(R.string.yesterday)
+            else -> dayText(day, today)
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+        if (total != null) Text(pluralStringResource(R.plurals.day_events, total, total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** "Friday, Dec 25", with the year when it is another one. */
+@Composable
+private fun dayText(day: LocalDate, today: LocalDate): String {
+    val locale = currentLocale()
+    return day.format(localFormat(if (day.year == today.year) "EEEEdMMM" else "EEEEdMMMyyyy", locale)).replaceFirstChar { it.titlecase(locale) }
 }
 
 /** "All" plus one chip per camera; tapping cameras toggles them, and no camera selected means all. */
@@ -238,20 +357,24 @@ private fun CameraFilter(connection: Connection, state: EventsState) {
 private fun EventCard(
     connection: Connection,
     item: ReviewItem,
+    isNew: Boolean,
     previewing: Boolean,
     onSwipeRight: () -> Unit,
     onPreviewStopped: () -> Unit,
-    onOpen: (String, Long) -> Unit,
+    onOpen: (ReviewItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zone = remember { ZoneId.systemDefault() }
+    val locale = currentLocale()
+    val hours24 = DateFormat.is24HourFormat(LocalContext.current)
+    val timeFormat = remember(locale, hours24) { localFormat(if (hours24) "Hm" else "hma", locale) }
     Card(
-        onClick = { onOpen(item.camera, item.start - Playback.PAD_SECONDS) },
+        onClick = { onOpen(item) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = modifier.fillMaxWidth().onSwipeRight(item.id, onSwipeRight),
     ) {
         if (previewing) {
-            EventPreview(connection, item, onSwipeRight = onSwipeRight, onFinished = onPreviewStopped, onClick = { onOpen(item.camera, item.start - Playback.PAD_SECONDS) })
+            EventPreview(connection, item, onSwipeRight = onSwipeRight, onFinished = onPreviewStopped, onClick = { onOpen(item) })
             DisposableEffect(item.id) { onDispose { onPreviewStopped() } }
         }
         Row(Modifier.height(IntrinsicSize.Min)) {
@@ -259,11 +382,14 @@ private fun EventCard(
             val thumb = Modifier.padding(10.dp).width(128.dp).height(72.dp).clip(RoundedCornerShape(12.dp))
             AlertThumbnail(connection, item, thumb)
             Column(Modifier.weight(1f).padding(top = 10.dp, end = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.camera, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(item.camera, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (isNew) NewPill()
+                }
                 if (item.labels.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { item.labels.take(3).forEach { Pill(labelText(it.removeSuffix("-verified"))) } }
                 }
-                Text(Instant.ofEpochSecond(item.start).atZone(zone).format(TIME_FORMAT), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Instant.ofEpochSecond(item.start).atZone(zone).format(timeFormat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(alertDetails(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

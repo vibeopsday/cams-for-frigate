@@ -1,5 +1,6 @@
 package app.cams.client.data
 
+import app.cams.client.domain.ServerText
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -13,6 +14,9 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import java.io.IOException
 import java.io.InterruptedIOException
+
+/** go2rtc's own words on why there is no stream; they can hold the camera's address. */
+private class StreamRefused(message: String) : IOException(message), ServerText
 
 /**
  * Frigate's live view is go2rtc's MSE WebSocket: the client asks for "mse", the server answers with
@@ -68,7 +72,7 @@ class WebSocketDataSource(private val client: OkHttpClient) : BaseDataSource(/* 
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (text.contains("\"error\"")) queue.putMarker(Failure(IOException("Server error: $text")))
+                if (text.contains("\"error\"")) queue.putMarker(Failure(StreamRefused("Server error: $text")))
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {

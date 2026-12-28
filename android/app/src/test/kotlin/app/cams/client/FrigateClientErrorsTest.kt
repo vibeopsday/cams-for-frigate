@@ -74,3 +74,31 @@ class FrigateClientErrorsTest {
     @Test fun longAnswerIsCut() =
         assertEquals("x".repeat(64), readStart("x".repeat(10_000).toResponseBody("text/html".toMediaType()), 64))
 }
+
+/** Marking alerts as viewed is the only thing the app changes on the server. */
+class MarkViewedTest {
+    @Test fun sendsTheIds() {
+        var sent = ""
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            sent = "${request.method} ${request.url} " + okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("x")
+                .body("{}".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        runBlocking { FrigateClient({ http }, { FrigateUrls("http://h") }, ServerConfig("http://h", "", "", false)).markViewed(listOf("1.2-a")) }
+        assertEquals("""POST http://h/api/reviews/viewed {"ids":["1.2-a"],"reviewed":true}""", sent)
+    }
+
+    // Without it Frigate's proxy repeats its answer of the last 5 seconds, from before the marking.
+    @Test fun alertsAndCountsAreAskedForFresh() {
+        val asked = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            asked += "${chain.request().url.encodedPath} ${chain.request().header("X-Cache-Bypass")}"
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("x")
+                .body("[]".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val api = FrigateClient({ http }, { FrigateUrls("http://h") }, ServerConfig("http://h", "", "", false))
+        runBlocking { api.alerts(null, 5); api.alertDays("UTC") }
+        assertEquals(listOf("/api/review 1", "/api/review/summary 1"), asked)
+    }
+}

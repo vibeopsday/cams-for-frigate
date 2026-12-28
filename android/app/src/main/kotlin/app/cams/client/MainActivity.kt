@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.cams.client.data.AppLog
 import app.cams.client.data.LanguageStore
 import app.cams.client.ui.CamsTheme
 import app.cams.client.ui.Words
@@ -21,5 +22,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val settings = (application as CamsApp).settings
         setContent { CamsTheme { ProvideReconnect { Root(settings) } } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLog.add("App in front")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLog.add("App in the background")
     }
 }

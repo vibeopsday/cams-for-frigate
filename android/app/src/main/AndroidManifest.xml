@@ -9,7 +9,7 @@
         android:name=".CamsApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="@string/launcher_name"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Cams"
         android:usesCleartextTraffic="true">

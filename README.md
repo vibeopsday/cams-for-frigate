@@ -6,7 +6,7 @@ talking only to your server: no cloud, no account, no tracking, no Google servic
 <p>
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-live.jpg" width="24%" alt="Live view of five cameras, one with a person alert">
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-recording.jpg" width="24%" alt="Camera page playing a recording, timeline with alerts">
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-events.jpg" width="24%" alt="Alerts list with a clip playing in place">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-events.jpg" width="24%" alt="Alerts grouped by day, the ones not opened yet marked New">
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8-hint.jpg" width="24%" alt="First-start hint: the screen is dimmed around a camera tile and a hand shows the tap">
 </p>
 
@@ -18,7 +18,9 @@ talking only to your server: no cloud, no account, no tracking, no Google servic
 - **Live grid** of all cameras, laid out by their shape; a camera with an alert going on is highlighted.
 - **Full-screen camera pages**: swipe left or right to change camera.
 - **Timeline under the live picture**: drag it back to watch the recordings; alerts are marked on it.
-- **Alerts** with per-camera filters; swipe one to the right to play its clip in place.
+- **Alerts by day**, with per-camera filters and a calendar to jump to a date; swipe one to the right to play its clip
+  in place.
+- **"New" on the alerts you have not opened**, kept in Frigate for your user, so it is the same on all your devices.
 - **Hints on the real screens**: the first time, the element to use is highlighted and a hand shows the gesture.
 - **Guided first start**: type only the IP or name. The app finds the address and port, says in plain words what is
   wrong if something is (nothing answers, wrong password, a proxy instead of Frigate…), and asks once before
@@ -32,7 +34,8 @@ talking only to your server: no cloud, no account, no tracking, no Google servic
 ## Privacy
 
 The app connects only to the addresses you type. It sends nothing anywhere else: no analytics, ads, crash
-reporters or update checks. Your password and the login session are stored encrypted on the phone. Over plain `http` the password is sent
+reporters or update checks. A small problem log is kept on the phone for bug reports; it leaves the phone only if you
+share or save it, and addresses, user, passwords and camera names are taken out of it. Your password and the login session are stored encrypted on the phone. Over plain `http` the password is sent
 only if you typed the `http://` address yourself.
 
 ## Install
@@ -65,7 +68,7 @@ app, reproducing a bug or taking screenshots.
 
 ## Contributing
 
-Bug reports with your Frigate version and phone model help most. Translations are welcome: one file,
+Bug reports with the problem log (Settings > Problem log) help most. Translations are welcome: one file,
 `android/app/src/main/res/values-<language>/strings.xml`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support

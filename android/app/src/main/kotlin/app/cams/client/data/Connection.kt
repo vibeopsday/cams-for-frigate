@@ -58,7 +58,9 @@ class Connection(val config: ServerConfig, sessions: SessionStore? = null, netwo
                 false
             }
         }
-        active = chooseAddress(config.baseUrl, remote, homeAnswers)
+        val chosen = chooseAddress(config.baseUrl, remote, homeAnswers)
+        if (chosen != active) AppLog.add(if (chosen == remote) "Using the away address" else "Using the home address")
+        active = chosen
     }
 
     // Sized in kilobytes, not in pictures: a few large snapshots must not fill the memory the app is allowed.

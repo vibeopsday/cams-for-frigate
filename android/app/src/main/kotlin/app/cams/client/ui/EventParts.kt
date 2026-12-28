@@ -11,7 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.cams.client.R
 import app.cams.client.data.Connection
 import app.cams.client.domain.ReviewItem
 
@@ -39,6 +43,21 @@ internal fun alertDetails(item: ReviewItem): String {
     val zones = item.zones.joinToString { it.replace('_', ' ') }.ifEmpty { null }
     return listOfNotNull(duration, zones).joinToString(" · ")
 }
+
+/** Marks an alert this Frigate user has not opened yet. */
+@Composable
+internal fun NewPill(text: String = stringResource(R.string.new_badge)) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+    }
+}
+
+/** "3 new"; a first start can find hundreds, so it stops at "99+". */
+@Composable
+internal fun newCountText(count: Int): String =
+    pluralStringResource(R.plurals.new_count, count, if (count > MAX_COUNT) "$MAX_COUNT+" else "$count")
+
+private const val MAX_COUNT = 99
 
 @Composable
 internal fun Pill(text: String) {

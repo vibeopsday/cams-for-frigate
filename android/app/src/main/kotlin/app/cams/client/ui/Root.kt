@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,13 +33,19 @@ fun Root(settings: ServerSettings) {
     var setupAddress by remember { mutableStateOf((restored as? Restored.NeedsSetup)?.address.orEmpty()) }
     // After a setup, the new server's cameras are offered for arranging before the Live screen.
     var arrangePending by rememberSaveable { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
     val hints = remember { HintRegistry(context.getSharedPreferences("ui", Context.MODE_PRIVATE)) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       CompositionLocalProvider(LocalHints provides hints) {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
             val current = connection
             if (current == null) {
-                SetupScreen(initialAddress = setupAddress, save = settings::save, onConnected = { connection = Connection(it, settings.sessions, network); arrangePending = true })
+                SetupScreen(initialAddress = setupAddress, save = settings::save, onConnected = { connection = Connection(it, settings.sessions, network); arrangePending = true }, onShowLog = { showLog = true })
+                // Over the setup, not instead of it: what was typed there stays.
+                if (showLog) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    BackHandler { showLog = false }
+                    LogScreen(onBack = { showLog = false })
+                }
             } else if (arrangePending) {
                 ArrangeScreen(current, onDone = { arrangePending = false })
             } else {

@@ -41,6 +41,4 @@ your choice for Gradle, the Android SDK and the Maven cache (it can be shared by
 The version is in `android/version.properties`; `scripts/bump-version.sh patch|minor|major` raises it, once per build.
 
 The release APK is optimized and shrunk by R8 (`isMinifyEnabled`/`isShrinkResources` in
-`android/app/build.gradle.kts`). Class names in release crash traces are therefore obfuscated;
-`android/app/build/outputs/mapping/release/mapping.txt` from the same build maps them back (`retrace` from the
-Android SDK command-line tools).
+`android/app/build.gradle.kts`). Names are kept (`-dontobfuscate`), so a crash in the problem log can be read as it is.

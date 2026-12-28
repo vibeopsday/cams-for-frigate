@@ -37,6 +37,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.ui.PlayerView
 import app.cams.client.R
+import app.cams.client.data.AppLog
 import app.cams.client.data.Connection
 import app.cams.client.data.WebSocketDataSource
 
@@ -68,6 +69,7 @@ fun rememberPlayer(connection: Connection, listener: Player.Listener? = null, li
                 listener?.let { addListener(it) }
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
+                        AppLog.add("${if (live) "Live" else "Recorded"} video, ${error.errorCodeName}", error)
                         onError(error.errorCodeName + (error.cause?.message?.let { ": $it" } ?: ""))
                     }
                 })

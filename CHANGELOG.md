@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.2
+
+- Events shows all the alerts Frigate has, grouped by day (Today, Yesterday, the date); older ones load as you scroll.
+- Calendar in Events: jump to a day. Days with events are marked, and days with new events in another colour.
+- "New" on the alerts you have not opened yet, on the Live screen, in Events and on the opened alert. It is kept in
+  Frigate for your user, so it is the same on your other devices and in Frigate's own interface.
+- "Mark all as viewed" in Events, for all cameras or only the chosen ones.
+- Problem log in Settings, to attach to a bug report. It stays on the phone unless you share or save it; addresses,
+  user, passwords and camera names are taken out.
+- Shorter name under the icon: "Cams".
+
 ## 1.9.5
 
 - Fix: with an `http://` address and a login, the session could go to another device that has the same address when the

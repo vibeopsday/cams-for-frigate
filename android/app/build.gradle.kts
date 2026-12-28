@@ -39,7 +39,7 @@ android {
             // R8 optimizes Compose and coroutine code and drops unused classes and resources.
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
         // A release build installed next to the released app (own package, settings and name), for testing on a phone.

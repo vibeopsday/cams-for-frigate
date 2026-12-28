@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
 import app.cams.client.data.ApiException
-import app.cams.client.domain.Playback
 import app.cams.client.domain.ReviewItem
 import app.cams.client.domain.activeAlerts
 import app.cams.client.domain.alertLabel
@@ -21,6 +20,7 @@ import app.cams.client.domain.offlineCameras
 import app.cams.client.domain.relativeAge
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,12 +70,16 @@ private val GRID_GAP = 12.dp
 private val SIDE_PADDING = 16.dp
 private const val STATUS_REFRESH_MS = 5000L
 private const val RECENT_ALERTS = 10
+/** The count of new alerts is asked again at least this often (in polls); it is heavier for the server than the list. */
+private const val COUNT_EVERY_POLLS = 12
 private const val SHOWN_ALERTS = 3
 
 /** What the server says is going on right now; empty until it has answered. */
 private data class LiveStatus(
     val cameraFps: Map<String, Float> = emptyMap(),
     val alerts: List<ReviewItem> = emptyList(),
+    /** All alerts not viewed yet, not only the ones listed. */
+    val newAlerts: Int = 0,
     /** When this was asked (epoch seconds); the ages shown are measured from it, so they move on with every poll. */
     val asOf: Long = 0,
 )
@@ -88,14 +92,15 @@ private data class LiveStatus(
 @Composable
 fun LiveScreen(
     connection: Connection,
+    viewed: ViewedAlerts,
     onOpen: (cameras: List<String>, index: Int) -> Unit,
-    onOpenAlert: (camera: String, time: Long) -> Unit,
+    onOpenAlert: (ReviewItem) -> Unit,
     onSeeAll: () -> Unit,
     onSettings: () -> Unit,
 ) {
     var reload by remember { mutableIntStateOf(0) }
     val state by loadAsState(reload) { connection.api.cameras() }
-    val status = rememberLiveStatus(connection)
+    val status = rememberLiveStatus(connection, viewed)
     ReportHintPlace(HintPlace.LIVE, (state as? Loaded.Ok)?.value?.size ?: 0)
     Column(Modifier.fillMaxSize()) {
         val cameras = (state as? Loaded.Ok)?.value
@@ -109,7 +114,7 @@ fun LiveScreen(
         when (val s = state) {
             Loaded.Loading -> LoadingBox()
             is Loaded.Error -> ErrorBox(s.message) { reload++ }
-            is Loaded.Ok -> CameraGrid(connection, LayoutOverride.applyOrder(s.value), offline, status, override, onOpen, onOpenAlert, onSeeAll)
+            is Loaded.Ok -> CameraGrid(connection, LayoutOverride.applyOrder(s.value), offline, status, override, viewed, onOpen, onOpenAlert, onSeeAll)
         }
     }
 }
@@ -145,11 +150,12 @@ private fun subtitle(total: Int, offline: Int, statusKnown: Boolean): String =
  * shown on screen only, nothing is notified.
  */
 @Composable
-private fun rememberLiveStatus(connection: Connection): LiveStatus {
+private fun rememberLiveStatus(connection: Connection, viewed: ViewedAlerts): LiveStatus {
     var status by remember(connection) { mutableStateOf(LiveStatus()) }
     val resumed by rememberResumed()
     val reconnect = LocalReconnect.current
-    LaunchedEffect(connection, resumed, reconnect) {
+    LaunchedEffect(connection, resumed, reconnect, viewed.changes) {
+        var polls = 0
         while (resumed) {
             // The two are independent: one failing must not hide what the other says.
             try {
@@ -157,9 +163,15 @@ private fun rememberLiveStatus(connection: Connection): LiveStatus {
             } catch (_: ApiException) {
             }
             try {
-                status = status.copy(alerts = connection.api.alerts(null, RECENT_ALERTS))
+                val alerts = connection.api.alerts(null, RECENT_ALERTS)
+                val changed = alerts.map { it.id to it.viewed } != status.alerts.map { it.id to it.viewed }
+                status = status.copy(alerts = alerts)
+                if (changed || polls % COUNT_EVERY_POLLS == 0) {
+                    status = status.copy(newAlerts = connection.api.alertDays(ZoneId.systemDefault().id).values.sumOf { it.new })
+                }
             } catch (_: ApiException) {
             }
+            polls++
             status = status.copy(asOf = Instant.now().epochSecond)
             delay(STATUS_REFRESH_MS)
         }
@@ -174,8 +186,9 @@ private fun CameraGrid(
     offline: Set<String>,
     status: LiveStatus,
     override: LayoutData?,
+    viewed: ViewedAlerts,
     onOpen: (cameras: List<String>, index: Int) -> Unit,
-    onOpenAlert: (camera: String, time: Long) -> Unit,
+    onOpenAlert: (ReviewItem) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     if (cameras.isEmpty()) {
@@ -243,7 +256,7 @@ private fun CameraGrid(
                     }
                 }
             }
-            latestActivity(connection, alerts.take(SHOWN_ALERTS), status.asOf, onOpenAlert, onSeeAll)
+            latestActivity(connection, alerts.take(SHOWN_ALERTS), status.newAlerts, status.asOf, viewed::isNew, onOpenAlert, onSeeAll)
         }
     }
 }
@@ -251,8 +264,10 @@ private fun CameraGrid(
 private fun LazyListScope.latestActivity(
     connection: Connection,
     alerts: List<ReviewItem>,
+    newAlerts: Int,
     now: Long,
-    onOpenAlert: (camera: String, time: Long) -> Unit,
+    isNew: (ReviewItem) -> Boolean,
+    onOpenAlert: (ReviewItem) -> Unit,
     onSeeAll: () -> Unit,
 ) {
     item(key = "activity") {
@@ -261,19 +276,21 @@ private fun LazyListScope.latestActivity(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onSeeAll).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.latest_activity), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.latest_activity), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (newAlerts > 0) Box(Modifier.padding(start = 8.dp)) { NewPill(newCountText(newAlerts)) }
+            Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.see_all), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
         }
     }
     // [now] is 0 until the server has answered; only then is an empty list really empty.
     if (alerts.isEmpty() && now > 0) {
         item(key = "no-activity") {
-            Text(stringResource(R.string.no_recent_alerts), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.no_alerts_found), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     items(alerts, key = { "alert:${it.id}" }) { alert ->
         Card(
-            onClick = { onOpenAlert(alert.camera, alert.start - Playback.PAD_SECONDS) },
+            onClick = { onOpenAlert(alert) },
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -283,6 +300,10 @@ private fun LazyListScope.latestActivity(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(alert.camera, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Pill(labelText(alertLabel(alert.labels)))
+                        if (isNew(alert)) {
+                            Spacer(Modifier.weight(1f))
+                            NewPill()
+                        }
                     }
                     val age = ageText(relativeAge(now, alert.start))
                     Text("$age · ${alertDetails(alert)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

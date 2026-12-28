@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -102,6 +103,7 @@ internal fun RecordedPlayer(
     initialTime: Long,
     zoom: Float,
     onZoomChange: (Float) -> Unit,
+    newAlert: Boolean,
     onClose: () -> Unit,
     onGoLive: () -> Unit,
     onSwipeCamera: (Int, Long) -> Unit,
@@ -115,7 +117,7 @@ internal fun RecordedPlayer(
             FilledTonalButton(onClick = onGoLive) { Text(stringResource(R.string.go_live)) }
             TextButton(onClick = onClose) { Text(stringResource(R.string.back)) }
         }
-        else -> ContinuousPlayer(connection, camera, data.days, data.zone, store, initialTime, zoom, onZoomChange, onClose, onGoLive, onSwipeCamera)
+        else -> ContinuousPlayer(connection, camera, data.days, data.zone, store, initialTime, zoom, onZoomChange, newAlert, onClose, onGoLive, onSwipeCamera)
     }
 }
 
@@ -176,6 +178,7 @@ private fun ContinuousPlayer(
     initialTime: Long?,
     zoom: Float,
     onZoomChange: (Float) -> Unit,
+    newAlert: Boolean,
     onClose: () -> Unit,
     onGoLive: () -> Unit,
     onSwipeCamera: (Int, Long) -> Unit,
@@ -434,8 +437,11 @@ private fun ContinuousPlayer(
           Box(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = onClose) { Icon(Icons.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White) }
-                Text(camera, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Spacer(Modifier.weight(1f))
+                // The name gives way first: the buttons must stay on the screen.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(camera, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (newAlert) NewPill()
+                }
                 GoLiveButton(onGoLive, Modifier.hintTarget(Hint.BACK_TO_LIVE))
                 FilledTonalButton(onClick = { showDatePicker = true; interaction++ }, contentPadding = PaddingValues(horizontal = 12.dp)) {
                     Text(centerDate.format(SHORT_DATE))

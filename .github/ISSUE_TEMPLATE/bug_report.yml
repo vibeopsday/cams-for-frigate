@@ -13,6 +13,12 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: "1. Open a camera\n2. Drag the timeline back\n3. ..."
+  - type: textarea
+    id: log
+    attributes:
+      label: Problem log
+      description: "In the app: Settings > Problem log > Share or Save. Addresses, user, passwords and camera names are taken out; please read it before posting."
+      render: text
   - type: input
     id: app
     attributes:

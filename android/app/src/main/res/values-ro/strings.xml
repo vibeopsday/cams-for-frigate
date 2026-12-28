@@ -68,7 +68,6 @@
     <string name="no_cameras">Nicio cameră configurată.</string>
     <string name="latest_activity">Activitate recentă</string>
     <string name="see_all">Vezi tot</string>
-    <string name="no_recent_alerts">Nicio alertă în ultimele 24 de ore.</string>
     <string name="reconnecting">Se reconectează…</string>
     <string name="age_just_now">chiar acum</string>
     <plurals name="age_minutes">
@@ -97,10 +96,8 @@
     <string name="no_picture">Fără imagine</string>
     <!-- Events -->
     <string name="events_title">Evenimente</string>
-    <string name="events_hint">Glisează un card spre dreapta ca să vezi ce s-a întâmplat</string>
     <string name="filter_all">Toate</string>
     <string name="no_alerts_found">Nu s-au găsit alerte.</string>
-    <string name="load_more">Încarcă mai multe</string>
     <string name="preview_unavailable">Previzualizare indisponibilă (%1$s)</string>
     <string name="in_progress">în desfășurare</string>
     <!-- Settings -->
@@ -162,4 +159,34 @@
     <string name="hint_skip">Sari peste</string>
     <string name="hint_skip_all">Sari peste toate</string>
     <string name="settings_show_hints">Arată din nou indicațiile</string>
+    <string name="new_badge">Nou</string>
+    <string name="mark_all_viewed">Marchează tot ca văzut</string>
+    <string name="marking">Se marchează…</string>
+    <string name="mark_all_confirm">Marchează ca văzute</string>
+    <string name="mark_all_text">Toate alertele noi, și cele neîncărcate aici, vor fi marcate ca văzute în Frigate pentru utilizatorul tău. Din aplicație nu se poate reveni.</string>
+    <string name="mark_all_text_cameras">Toate alertele noi de la %1$s, și cele neîncărcate aici, vor fi marcate ca văzute în Frigate pentru utilizatorul tău. Din aplicație nu se poate reveni.</string>
+    <string name="today">Azi</string>
+    <string name="yesterday">Ieri</string>
+    <string name="from_day">Din: %1$s</string>
+    <string name="back_to_latest">Înapoi la cele recente</string>
+    <string name="previous_month">Luna precedentă</string>
+    <string name="next_month">Luna următoare</string>
+    <string name="calendar_events">Evenimente</string>
+    <string name="calendar_new">Evenimente noi</string>
+    <string name="log_title">Jurnal de probleme</string>
+    <string name="log_about">Ce nu a mers în ultima vreme, de atașat la un raport de eroare. Se păstrează doar pe acest telefon și pleacă de aici doar dacă îl trimiți sau îl salvezi. Adresele, numele, parolele și numele camerelor sunt scoase; citește-l totuși înainte să-l publici.</string>
+    <string name="log_share">Trimite</string>
+    <string name="log_clear">Șterge</string>
+    <string name="log_saved">Salvat.</string>
+    <string name="log_not_saved">Fișierul nu a putut fi salvat.</string>
+    <plurals name="new_count">
+        <item quantity="one">%1$s nou</item>
+        <item quantity="few">%1$s noi</item>
+        <item quantity="other">%1$s noi</item>
+    </plurals>
+    <plurals name="day_events">
+        <item quantity="one">%1$d eveniment</item>
+        <item quantity="few">%1$d evenimente</item>
+        <item quantity="other">%1$d de evenimente</item>
+    </plurals>
 </resources>

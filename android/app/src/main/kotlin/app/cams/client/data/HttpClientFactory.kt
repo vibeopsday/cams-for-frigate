@@ -2,6 +2,7 @@ package app.cams.client.data
 
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import app.cams.client.domain.logPath
 import app.cams.client.domain.FrigateUrls
 import app.cams.client.domain.isFrigatePage
 import app.cams.client.domain.isFrigateVersion
@@ -129,6 +130,21 @@ private class OneNetworkPerConnection(private val network: () -> Long?) : Interc
     }
 }
 
+/** Writes the requests that fail to the log: what was asked (without names), and the status or the network error. */
+private object FailureLog : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val what = "${request.method} ${logPath(request.url.encodedPath)}"
+        try {
+            return chain.proceed(request).also { if (it.code >= 400) AppLog.add("$what: HTTP ${it.code}") }
+        } catch (e: java.io.IOException) {
+            // Closing a screen cancels its requests: not a failure.
+            if (!chain.call().isCanceled()) AppLog.add(what, e)
+            throw e
+        }
+    }
+}
+
 object HttpClientFactory {
     private val JSON = "application/json".toMediaType()
 
@@ -143,11 +159,14 @@ object HttpClientFactory {
      * (API, images, video) recovers from an expired session without extra code. [network] identifies the network in use.
      */
     fun create(config: ServerConfig, urls: FrigateUrls, sessions: SessionStore? = null, network: () -> Long? = { null }, onCertificate: (String) -> Unit = {}): OkHttpClient {
+        java.net.URI(config.baseUrl).host?.let { AppLog.hide(it, "server") }
+        AppLog.hide(config.username, "user")
         val connections = ConnectionPool()
         val jar = SessionCookieJar(config.baseUrl, sessions.takeIf { config.username.isNotEmpty() }, connections, network)
         val builder = OkHttpClient.Builder()
             .connectionPool(connections)
             .cookieJar(jar)
+            .addInterceptor(FailureLog)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             // A redirect from https to http would carry the session cookie in clear text.
@@ -199,7 +218,10 @@ object HttpClientFactory {
         val body = buildJsonObject { put("user", config.username); put("password", config.password) }
             .toString().toRequestBody(JSON)
         val request = Request.Builder().url(urls.login()).post(body).build()
-        client.newCall(request).execute().use { return it.isSuccessful }
+        client.newCall(request).execute().use {
+            if (it.isSuccessful) AppLog.add("Logged in")
+            return it.isSuccessful
+        }
     }
 
     /**
