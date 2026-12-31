@@ -3,6 +3,7 @@ package app.cams.client.ui
 import app.cams.client.R
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.ContextWrapper
@@ -13,8 +14,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -86,11 +87,31 @@ fun FullscreenButton(exit: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/**
- * True while a portrait camera is shown full screen without rotating the phone (its picture is taller than wide, so
- * turning the phone sideways would only make it smaller). Provided by the main screen so that it can hide its tab bar.
- */
-val LocalPortraitFullscreen = compositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }
+/** Full screen of a camera's page. [active]: the phone is turned sideways, or a portrait camera fills the upright screen. */
+class Fullscreen(val active: Boolean, private val onToggle: (Boolean) -> Unit) {
+    /** A portrait camera goes full screen as it is: turning the phone would only make its picture smaller. */
+    fun toggle(portraitCamera: Boolean) = onToggle(portraitCamera)
+}
+
+/** Held by the camera's page, above the live picture and the recordings, so that going from one to the other keeps it. */
+@Composable
+fun rememberFullscreen(): Fullscreen {
+    var upright by remember { mutableStateOf(false) }
+    val sideways = isLandscape()
+    val orientation = rememberOrientationControl()
+    BackHandler(enabled = upright) { upright = false }
+    FullscreenEffect(sideways || upright)
+    return Fullscreen(sideways || upright) { portraitCamera ->
+        when {
+            sideways || upright -> {
+                upright = false
+                if (sideways) orientation.exitFullscreen()
+            }
+            portraitCamera -> upright = true
+            else -> orientation.enterFullscreen()
+        }
+    }
+}
 
 /** Hides the status and navigation bars while enabled (swipe from the edge shows them briefly). */
 @Composable

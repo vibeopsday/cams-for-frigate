@@ -1,100 +1,76 @@
 package app.cams.client.ui
 
-import androidx.compose.runtime.rememberUpdatedState
-import app.cams.client.domain.Hint
+import app.cams.client.domain.CameraLayout
+import app.cams.client.domain.CameraLoop
 import app.cams.client.R
 import androidx.compose.ui.res.stringResource
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import app.cams.client.data.ApiException
 import app.cams.client.data.Connection
 import app.cams.client.domain.LiveStream
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private const val OVERLAY_HIDE_MS = 3000L
-private const val OVERLAY_FADE_MS = 150
 private const val SNAPSHOT_HEIGHT = 720
 private const val DEFAULT_ASPECT = 16f / 9f
 private const val AUTO_RETRY_MS = 5_000L
 private const val ACTIVE_START_DELAY_MS = 100L
 private const val PRELOAD_START_DELAY_MS = 500L
-private val TIMELINE_PANEL_HEIGHT = 170.dp
 
-/**
- * Full-screen live view. Swipe left/right to change camera, pinch to zoom.
- * In landscape the system bars and the top bar are hidden; tap the video to show them for a moment.
- */
+/** The live streams each camera offers and the one chosen; kept by the camera's page, so the choice stays after a look at the recordings. */
+@Stable
+internal class LiveStreams(private val byCamera: State<Loaded<Map<String, List<LiveStream>>>>) {
+    private val chosen = mutableStateMapOf<String, Int>()
+
+    /** Frigate lets a camera offer several go2rtc streams (e.g. main and sub); without any, the stream is named like the camera. */
+    private fun of(camera: String): List<LiveStream> =
+        (byCamera.value as? Loaded.Ok)?.value?.get(camera).orEmpty().ifEmpty { listOf(LiveStream(camera, camera)) }
+
+    fun current(camera: String): LiveStream = of(camera).let { it[(chosen[camera] ?: 0).coerceIn(it.indices)] }
+
+    /** The name for the stream button, or null when there is nothing to choose. */
+    fun choice(camera: String): String? = current(camera).label.takeIf { of(camera).size > 1 }
+
+    fun next(camera: String) {
+        val streams = of(camera)
+        chosen[camera] = (streams.indexOf(current(camera)) + 1) % streams.size
+    }
+}
+
 @Composable
-internal fun LivePage(
-    connection: Connection,
-    cameras: List<String>,
-    startIndex: Int,
-    timelineData: LiveTimelineData,
-    zoom: Float,
-    onZoomChange: (Float) -> Unit,
-    onIndexChange: (Int) -> Unit,
-    onPlayRecorded: (Long) -> Unit,
-    onClose: () -> Unit,
-) {
-    // Full screen: phone turned sideways, or (for a portrait camera) the bars hidden without turning the phone.
-    val physicallyLandscape = isLandscape()
-    var immersive by remember { mutableStateOf(false) }
-    val landscape = physicallyLandscape || immersive
-    BackHandler(enabled = immersive) { immersive = false }
-    FullscreenEffect(landscape)
-    val orientation = rememberOrientationControl()
-    val pager = rememberPagerState(initialPage = startIndex) { cameras.size }
-    // Preloading uses three streams at once, so it is automatic: on over Wi-Fi/Ethernet, off on mobile data.
-    val preloadNeighbours by rememberOnWifi()
-    val streams by loadAsState(Unit) {
+internal fun rememberLiveStreams(connection: Connection, cameras: List<String>): LiveStreams {
+    val streams = loadAsState(Unit) {
         val configured = connection.api.liveStreams()
         val all = try { connection.api.go2rtcStreams() } catch (_: ApiException) { emptyList() }
         // Besides the configured live streams, offer other go2rtc streams named after the camera (e.g. Cam02_main).
@@ -104,80 +80,45 @@ internal fun LivePage(
                 .map { LiveStream(it, it) }
         }
     }
-    val streamsByCamera = (streams as? Loaded.Ok)?.value.orEmpty()
-    var overlay by remember { mutableStateOf(true) }
-    // Touches are reported through a flow, not through state, so that dragging the timeline does not recompose the page.
-    val interactions = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
-    val interact = remember { { interactions.tryEmit(Unit); Unit } }
-    // The controls (top bar, timeline, stream chips) appear on a tap and disappear a few seconds after the last touch.
-    // While the timeline hint is up the controls stay, so the hinted timeline does not fade away under it.
-    val holdControls by rememberUpdatedState(hintShowing(Hint.DRAG_TIMELINE))
-    LaunchedEffect(Unit) {
-        interactions.onStart { emit(Unit) }.collectLatest {
-            overlay = true
-            delay(OVERLAY_HIDE_MS)
-            if (!holdControls) overlay = false
+    return remember { LiveStreams(streams) }
+}
+
+/**
+ * The live pictures, one per camera. Swipe left/right to change camera (after the last comes the first), pinch to zoom.
+ * [onCurrent] is the camera nearest to the middle during a swipe, [onSettled] the one it stopped at. [onReady] tells
+ * whether there is something to look at: moving video, or the reason why there is none.
+ */
+@Composable
+internal fun LivePicture(
+    connection: Connection,
+    cameras: List<String>,
+    startIndex: Int,
+    streams: LiveStreams,
+    preload: Boolean,
+    layoutOf: (String) -> CameraLayout,
+    onCurrent: (Int) -> Unit,
+    onSettled: (Int) -> Unit,
+    onTap: () -> Unit,
+    onResolution: (String?) -> Unit,
+    onReady: (Boolean) -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = CameraLoop.startPage(startIndex, cameras.size)) { CameraLoop.pages(cameras.size) }
+    val cameraAt = { page: Int -> cameras[CameraLoop.camera(page, cameras.size)] }
+    LaunchedEffect(pager.currentPage) { onCurrent(CameraLoop.camera(pager.currentPage, cameras.size)) }
+    LaunchedEffect(pager.settledPage) { onSettled(CameraLoop.camera(pager.settledPage, cameras.size)) }
+    DisposableEffect(Unit) { onDispose { onReady(false) } }
+    // Neighbouring cameras' snapshots are loaded ahead so a swipe never shows an empty page.
+    LaunchedEffect(pager.settledPage) {
+        for (i in (pager.settledPage - 1)..(pager.settledPage + 1)) {
+            connection.loadBitmap(connection.urls.latestJpg(cameraAt(i), SNAPSHOT_HEIGHT))
         }
     }
-    LaunchedEffect(holdControls) { if (holdControls) overlay = true }
-    LaunchedEffect(pager.currentPage) { interact() }
-
-
-    // The camera page keeps track of which camera is shown, so recordings open on the same one.
-    LaunchedEffect(pager.settledPage) { onIndexChange(pager.settledPage) }
-
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // Neighbouring cameras' snapshots are loaded ahead so a swipe never shows an empty page.
-        LaunchedEffect(pager.settledPage) {
-            for (i in (pager.settledPage - 1)..(pager.settledPage + 1)) {
-                cameras.getOrNull(i)?.let { connection.loadBitmap(connection.urls.latestJpg(it, SNAPSHOT_HEIGHT)) }
-            }
-        }
-        HorizontalPager(pager, Modifier.fillMaxSize().hintTarget(Hint.SWIPE_CAMERAS), beyondViewportPageCount = 1) { page ->
-            LiveVideo(
-                connection, cameras[page], streamsByCamera[cameras[page]].orEmpty(),
-                active = page == pager.settledPage, preload = preloadNeighbours && abs(page - pager.settledPage) <= 1, showInfo = overlay,
-                bottomInset = if (overlay) TIMELINE_PANEL_HEIGHT else 0.dp,
-                onTap = { if (overlay) overlay = false else interact() },
-                onInteract = interact,
-            )
-        }
-        AnimatedVisibility(visible = overlay, enter = fadeIn(tween(OVERLAY_FADE_MS)), exit = fadeOut(tween(OVERLAY_FADE_MS))) {
-          Box(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(onClick = onClose) { Icon(Icons.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White) }
-                Text(cameras[pager.currentPage], style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Spacer(Modifier.weight(1f))
-                if (cameras.size > 1) {
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text("${pager.currentPage + 1} / ${cameras.size}", style = MaterialTheme.typography.labelMedium, color = Color.White)
-                    }
-                }
-                FullscreenButton(exit = landscape, onClick = {
-                    val portraitCamera = connection.cameraShape(cameras[pager.currentPage]) < 1f
-                    when {
-                        landscape -> {
-                            immersive = false
-                            if (physicallyLandscape) orientation.exitFullscreen()
-                        }
-                        portraitCamera -> immersive = true
-                        else -> orientation.enterFullscreen()
-                    }
-                    interact()
-                })
-            }
-            // The timeline ends at "now": dragging it back opens the recordings of this camera at that moment.
-            LiveTimelinePanel(
-                connection, cameras[pager.currentPage], timelineData, zoom, onZoomChange,
-                onSeek = onPlayRecorded, onInteract = interact,
-                modifier = Modifier.align(Alignment.BottomCenter).hintTarget(Hint.DRAG_TIMELINE),
-            )
-          }
-        }
+    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+        LiveVideo(
+            connection, cameraAt(page), streams.current(cameraAt(page)),
+            active = page == pager.settledPage, preload = preload && abs(page - pager.settledPage) <= 1,
+            layout = layoutOf(cameraAt(page)), onTap = onTap, onResolution = onResolution, onReady = onReady,
+        )
     }
 }
 
@@ -185,18 +126,14 @@ internal fun LivePage(
 private fun LiveVideo(
     connection: Connection,
     camera: String,
-    streams: List<LiveStream>,
+    stream: LiveStream,
     active: Boolean,
     preload: Boolean,
-    showInfo: Boolean,
-    bottomInset: Dp,
+    layout: CameraLayout,
     onTap: () -> Unit,
-    onInteract: () -> Unit,
+    onResolution: (String?) -> Unit,
+    onReady: (Boolean) -> Unit,
 ) {
-    // Frigate lets a camera offer several go2rtc streams (e.g. main and sub); without any, the stream is named like the camera.
-    val options = streams.ifEmpty { listOf(LiveStream(camera, camera)) }
-    var selected by remember(camera) { mutableIntStateOf(0) }
-    val stream = options[selected.coerceIn(options.indices)]
     // Keyed by the stream's name, not by the object: when the stream list arrives the label changes ("Main"), and
     // that must not restart a player that is already starting.
     var error by remember(camera, stream.src) { mutableStateOf<String?>(null) }
@@ -211,6 +148,8 @@ private fun LiveVideo(
     val play = (active || preload) && resumed
     var videoVisible by remember(camera, stream.src, attempt, play) { mutableStateOf(false) }
     var resolution by remember(camera, stream.src, attempt, play) { mutableStateOf<String?>(null) }
+    LaunchedEffect(active, resolution) { if (active) onResolution(resolution) }
+    LaunchedEffect(active, videoVisible, error) { if (active) onReady(videoVisible || error != null) }
     var started by remember(camera, stream.src, attempt, play) { mutableStateOf(false) }
     // Players start a moment after the screen settles so creating them does not stutter animations; neighbours
     // start after the visible camera.
@@ -251,7 +190,8 @@ private fun LiveVideo(
     var aspectKnown by remember(camera, stream.src) { mutableStateOf(connection.videoAspects[stream.src] != null) }
     val snapshot = connection.urls.latestJpg(camera, SNAPSHOT_HEIGHT)
 
-    Box(Modifier.fillMaxSize()) {
+    Box(if (layout.controlsUnderPicture) Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background) else Modifier.fillMaxSize()) {
+      Box(Modifier.cameraPicture(layout)) {
         ZoomBox(Modifier.fillMaxSize(), onTap = onTap) {
             // The snapshot is only a placeholder: it is removed at the first video frame, otherwise it would show beside the video.
             // The snapshot stays fully visible until the video has finished fading in over it, then it is removed.
@@ -297,23 +237,8 @@ private fun LiveVideo(
                 }
             }
         }
-        if (active && showInfo) {
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp + bottomInset).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(10.dp)) {
-                if (options.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEachIndexed { i, option ->
-                            FilterChip(i == selected, { selected = i; onInteract() }, { Text(option.label) })
-                        }
-                    }
-                }
-                Text(
-                    listOfNotNull(stream.src, resolution).joinToString("  "),
-                    style = MaterialTheme.typography.bodySmall, color = Color.White,
-                )
-            }
-        }
         error?.let {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Bottom) {
+            Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (layout.controlsUnderPicture) 0.55f else 0f)).padding(if (layout.controlsUnderPicture) 12.dp else 24.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(stringResource(R.string.live_unavailable, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (it.contains("DECODER_INIT_FAILED")) {
                     Text(
@@ -324,5 +249,6 @@ private fun LiveVideo(
                 Button(onClick = { error = null; attempt++ }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.retry)) }
             }
         }
+      }
     }
 }

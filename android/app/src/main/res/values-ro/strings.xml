@@ -46,6 +46,7 @@
     <string name="full_screen">Ecran complet</string>
     <string name="exit_full_screen">Ieși din ecran complet</string>
     <string name="zoom_out">Micșorează cronologia</string>
+    <string name="stream_button">Stream: %1$s. Atinge pentru următorul</string>
     <string name="zoom_in">Mărește cronologia</string>
     <string name="loading">Se încarcă…</string>
     <string name="error_generic">Ceva nu a mers.</string>
@@ -89,8 +90,6 @@
     <string name="decoder_failed">Telefonul nu a putut porni un decodor pentru streamul trimis de server (poate folosi un codec sau un profil nesuportat). Se arată în schimb o imagine reîmprospătată.</string>
     <!-- Recordings -->
     <string name="no_recordings_for">Nicio înregistrare pentru %1$s.</string>
-    <string name="no_recordings">Nu s-au găsit înregistrări.</string>
-    <string name="go_live">Treci pe live</string>
     <string name="video_unavailable">Video indisponibil (%1$s).</string>
     <string name="go_to_date">Mergi la dată</string>
     <string name="no_picture">Fără imagine</string>

@@ -103,6 +103,17 @@ class EventsState {
     /** The alert whose preview clip is playing (at most one). */
     var previewId by mutableStateOf<String?>(null)
     val listState = LazyListState()
+    /** The list was left loaded and must catch up at once with what happened since. */
+    var catchUp = false
+
+    /** Coming from the cameras: the newest alerts of all cameras, from the top, as listed there. */
+    fun showLatest() {
+        cameras = emptySet()
+        fromDay = null
+        previewId = null
+        listState.requestScrollToItem(0)
+        catchUp = true
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -178,6 +189,11 @@ fun EventsScreen(connection: Connection, state: EventsState, viewed: ViewedAlert
                 if (!loading && error == null) refreshLatest()
             }
         }
+    }
+    LaunchedEffect(Unit) {
+        val loaded = state.loadedFor == Triple(state.refreshKey, state.cameras, state.fromDay) && state.items.isNotEmpty()
+        if (state.catchUp && loaded) refreshLatest()
+        state.catchUp = false
     }
     val reconnect = LocalReconnect.current
     val firstReconnect = remember { reconnect }

@@ -47,6 +47,7 @@
     <string name="full_screen">Full screen</string>
     <string name="exit_full_screen">Exit full screen</string>
     <string name="zoom_out">Zoom timeline out</string>
+    <string name="stream_button">Stream: %1$s. Tap for the next one</string>
     <string name="zoom_in">Zoom timeline in</string>
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
@@ -84,8 +85,6 @@
     <string name="decoder_failed">This phone could not start a decoder for the stream sent by the server (it may use an unsupported codec or profile). Showing a refreshing snapshot instead.</string>
     <!-- Recordings -->
     <string name="no_recordings_for">No recordings for %1$s.</string>
-    <string name="no_recordings">No recordings found.</string>
-    <string name="go_live">Go live</string>
     <string name="video_unavailable">Video unavailable (%1$s).</string>
     <string name="go_to_date">Go to date</string>
     <string name="no_picture">No picture</string>

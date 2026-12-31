@@ -1,0 +1,6 @@
+• Cu telefonul în picioare, imaginea e sus, iar butoanele sub ea, mereu la vedere.
+• Bara de timp e mai înaltă, mai sus pe ecran și mereu în același loc.
+• Între live și înregistrări se schimbă doar imaginea; ecranul complet rămâne pornit.
+• Glisarea merge în cerc: după ultima cameră vine prima.
+• Un singur buton schimbă streamul unei camere.
+• „Vezi tot” deschide cele mai noi alerte, de sus.

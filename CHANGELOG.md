@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0
+
+- With the phone upright, a landscape camera has its picture at the top and the controls under it, always shown, both
+  live and in the recordings.
+- The timeline is taller, sits higher on the screen and is in the same place for every camera, so it is easier to drag.
+- Going between live and the recordings changes only the picture. The header, the clock and the timeline stay in place,
+  and the old picture stays until the new one starts.
+- Fix: full screen stays on when you go from the live picture to the recordings and back.
+- Swiping goes round: after the last camera comes the first one, and back, both live and in the recordings.
+- One button beside the zoom changes the stream of a camera that has more than one, and the choice is kept after a look
+  at the recordings. The resolution is next to "Live".
+- "See all" opens the alerts at the top, with the newest ones of all cameras.
+
 ## 1.10.2
 
 - Events shows all the alerts Frigate has, grouped by day (Today, Yesterday, the date); older ones load as you scroll.

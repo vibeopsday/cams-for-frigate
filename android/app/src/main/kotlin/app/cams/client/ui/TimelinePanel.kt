@@ -2,7 +2,6 @@ package app.cams.client.ui
 
 import app.cams.client.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,23 +9,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.cams.client.data.Connection
 import app.cams.client.domain.Playback
@@ -38,6 +47,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 private const val STAY_LIVE_SECONDS = 10L
+private const val SWAP_MS = 200
 
 /**
  * What the live timeline shows (which days exist, what was recorded). It is loaded by the page itself, not by the
@@ -82,79 +92,97 @@ internal fun rememberLiveTimelineData(connection: Connection, camera: String, de
 }
 
 /**
- * The bottom panel of the live picture. Its centre is "now" and moves with time; the coloured parts are what is
- * recorded. Dragging it back (or tapping a moment in the past) opens the recordings at that moment through [onSeek].
+ * The time row and the timeline of a camera's page, the same for the live picture and the recordings. Live, the centre
+ * is "now" and moves with time; dragging it back (or tapping a moment in the past) opens the recording there. The
+ * button beside the zoom is the stream ([stream], null when there is only one) while live, and the speed otherwise.
  */
 @Composable
-internal fun LiveTimelinePanel(
+internal fun TimelinePanel(
     connection: Connection,
     camera: String,
     data: LiveTimelineData,
+    playback: CameraPlayback,
     zoom: Float,
     onZoomChange: (Float) -> Unit,
-    onSeek: (Long) -> Unit,
+    onOpen: (Long) -> Unit,
     onInteract: () -> Unit,
+    resolution: String?,
+    stream: String?,
+    onNextStream: () -> Unit,
+    timelineHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val zone = data.zone
-    var now by remember { mutableLongStateOf(Instant.now().epochSecond) }
-    val resumed by rememberResumed()
-    LaunchedEffect(resumed) {
-        while (resumed) {
-            now = Instant.now().epochSecond
-            delay(1000)
-        }
-    }
-    var scrub by remember(data.store) { mutableStateOf<Long?>(null) }
-    val center = scrub ?: now
+    val live = playback.live
+    val center = playback.center
+    val scrub = playback.scrub
     val zoomIndex = ZOOM_LEVELS.indexOf(zoom)
 
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f))) {
-        scrub?.let { if (it < now - STAY_LIVE_SECONDS) ScrubPreview(connection, camera, it, zone) }
-        // Same row as the recorded controls (time on the left, zoom on the right), so switching modes changes nothing here.
+    Column(modifier.fillMaxWidth()) {
+        scrub?.let { if (!live || it < playback.now - STAY_LIVE_SECONDS) ScrubPreview(connection, camera, it, zone) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(Instant.ofEpochSecond(center).atZone(zone).format(CLOCK), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, softWrap = false)
-                if (scrub == null) {
-                    Text(stringResource(R.string.live), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Status.live)
+                if (live && scrub == null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.live), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Status.live)
+                        resolution?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                    }
                 } else {
                     Text(Instant.ofEpochSecond(center).atZone(zone).format(SHORT_DATE), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Swap(live) { isLive ->
+                if (!isLive) {
+                    PanelButton("${playback.speed.toInt()}x") {
+                        playback.speed = SPEEDS[(SPEEDS.indexOf(playback.speed) + 1) % SPEEDS.size]
+                        onInteract()
+                    }
+                } else if (stream != null) {
+                    PanelButton(stream, stringResource(R.string.stream_button, stream), onNextStream)
                 }
             }
             IconButton(enabled = zoomIndex > 0, onClick = { onZoomChange(ZOOM_LEVELS[zoomIndex - 1]); onInteract() }) { Icon(Icons.Remove, contentDescription = stringResource(R.string.zoom_out)) }
             IconButton(enabled = zoomIndex < ZOOM_LEVELS.lastIndex, onClick = { onZoomChange(ZOOM_LEVELS[zoomIndex + 1]); onInteract() }) { Icon(Icons.Add, contentDescription = stringResource(R.string.zoom_in)) }
         }
         val days = data.days
-        val store = data.store
-        if (store == null) {
+        if (days.isEmpty()) {
             // Keeps the panel the same height while the days load (or when nothing is recorded).
-            Spacer(Modifier.height(TIMELINE_AREA_HEIGHT))
+            Spacer(Modifier.height(timelineHeight + TIMELINE_PADDING * 2))
             return@Column
         }
-        val oldest = remember(days) { days.min() }
-        val newest = remember(days) { days.max() }
-        val rangeStart = remember(days) { oldest.atStartOfDay(zone).toEpochSecond() }
-        val rangeEnd = remember(days) { newest.plusDays(1).atStartOfDay(zone).toEpochSecond() }
-        val dayMarkers = remember(days) { Playback.dayStarts(oldest, newest, zone) }
-        val centerDate = Instant.ofEpochSecond(center).atZone(zone).toLocalDate()
-        // Days around the dragged position are loaded as it moves.
-        LaunchedEffect(store, centerDate) {
-            for (d in listOf(centerDate, centerDate.minusDays(1), centerDate.plusDays(1))) store.ensure(d)
-            store.dropFarFrom(centerDate)
-        }
+        val rangeStart = remember(days) { days.min().atStartOfDay(zone).toEpochSecond() }
+        val rangeEnd = remember(days) { days.max().plusDays(1).atStartOfDay(zone).toEpochSecond() }
+        val dayMarkers = remember(days) { Playback.dayStarts(days.min(), days.max(), zone) }
         Timeline(
-            rangeStart, rangeEnd, data.spans, center, zoom, dayMarkers,
+            rangeStart, rangeEnd, data.spans, playback.timelineCenter, zoom, dayMarkers,
             timeLabel = { time, withSeconds -> Instant.ofEpochSecond(time).atZone(zone).format(if (withSeconds) CLOCK else HOUR) },
             dateLabel = { time -> Instant.ofEpochSecond(time).atZone(zone).format(SHORT_DATE) },
-            onScrub = { scrub = it; onInteract() },
+            onScrub = { playback.scrub = it; onInteract() },
             onSeek = {
-                scrub = null
                 // Releasing close to now keeps the live picture; anything earlier opens the recording there.
-                if (it < now - STAY_LIVE_SECONDS) onSeek(it)
+                if (playback.live && it >= playback.now - STAY_LIVE_SECONDS) playback.scrub = null else onOpen(it)
+                onInteract()
             },
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = TIMELINE_PADDING),
+            height = timelineHeight,
         )
     }
 }
 
-private val TIMELINE_AREA_HEIGHT = 92.dp
+@Composable
+private fun PanelButton(label: String, description: String? = null, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick, contentPadding = BUTTON_PADDING,
+        modifier = Modifier.widthIn(min = 52.dp, max = 140.dp).semantics { if (description != null) contentDescription = description },
+    ) { Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
+/** Fades between what the live picture and the recordings have in the same place. */
+@Composable
+internal fun Swap(live: Boolean, modifier: Modifier = Modifier, content: @Composable (Boolean) -> Unit) {
+    AnimatedContent(
+        live, modifier, transitionSpec = { fadeIn(tween(SWAP_MS)) togetherWith fadeOut(tween(SWAP_MS)) using null },
+        contentAlignment = Alignment.CenterEnd, label = "swap",
+    ) { content(it) }
+}

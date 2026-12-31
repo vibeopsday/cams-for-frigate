@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cams.client.domain.Activity
@@ -34,6 +35,9 @@ import kotlin.math.abs
 private val OBJECT = Status.alert
 private val MOTION = Status.motion
 private val RECORDED = Status.recorded
+/** Height of the timeline over the picture; the padding around it is not included. */
+internal val TIMELINE_HEIGHT = 84.dp
+internal val TIMELINE_PADDING = 4.dp
 private const val HOUR_SECONDS = 3600f
 
 /**
@@ -55,6 +59,7 @@ fun Timeline(
     onScrub: (Long) -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = TIMELINE_HEIGHT,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 128)
     val labelColor = MaterialTheme.colorScheme.onSurface
@@ -70,7 +75,7 @@ fun Timeline(
     val markerSet = remember(dayMarkers) { dayMarkers.toHashSet() }
 
     Canvas(
-        modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).background(background)
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp)).background(background)
             .pointerInput(rangeStart, rangeEnd) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

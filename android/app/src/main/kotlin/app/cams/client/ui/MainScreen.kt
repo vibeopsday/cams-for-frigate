@@ -4,7 +4,6 @@ import app.cams.client.domain.Hint
 import app.cams.client.domain.ServerConfig
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
@@ -51,10 +50,9 @@ fun MainScreen(connection: Connection, onChangeServer: () -> Unit, onConfigChang
         }
     }
 
-    val portraitFullscreen = remember { mutableStateOf(false) }
     val hints = LocalHints.current
     // A change between home and away rebuilds the screens, so everything loads again from the address now in use.
-    CompositionLocalProvider(LocalPortraitFullscreen provides portraitFullscreen) { key(connection.active) {
+    key(connection.active) {
         // No early return inside key {}: it unbalances Compose's groups and crashes when a camera is opened.
         // Plain if/else instead.
         val open = page
@@ -78,7 +76,7 @@ fun MainScreen(connection: Connection, onChangeServer: () -> Unit, onConfigChang
                 viewed = viewed,
                 onOpen = { cameras, index -> hints?.markSeen(Hint.OPEN_CAMERA); page = Page(cameras, index, null) },
                 onOpenAlert = openAlert,
-                onSeeAll = { screen = Screen.EVENTS },
+                onSeeAll = { eventsState.showLatest(); screen = Screen.EVENTS },
                 onSettings = { screen = Screen.SETTINGS },
             )
             Screen.EVENTS -> EventsScreen(
@@ -91,5 +89,5 @@ fun MainScreen(connection: Connection, onChangeServer: () -> Unit, onConfigChang
             Screen.LOG -> LogScreen(onBack = { screen = Screen.SETTINGS })
         }
         }
-    } }
+    }
 }

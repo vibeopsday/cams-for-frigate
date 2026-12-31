@@ -1,0 +1,6 @@
+• Phone upright: the picture is at the top and the controls under it, always shown.
+• The timeline is taller, higher on the screen and always in the same place.
+• Going between live and the recordings changes only the picture; full screen stays on.
+• Swiping goes round: after the last camera comes the first.
+• One button changes the stream of a camera.
+• "See all" opens the newest alerts, at the top.

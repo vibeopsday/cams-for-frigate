@@ -16,8 +16,10 @@ talking only to your server: no cloud, no account, no tracking, no Google servic
 ## Features
 
 - **Live grid** of all cameras, laid out by their shape; a camera with an alert going on is highlighted.
-- **Full-screen camera pages**: swipe left or right to change camera.
-- **Timeline under the live picture**: drag it back to watch the recordings; alerts are marked on it.
+- **Camera pages**: swipe left or right to change camera, round and round. With the phone upright the picture is at the
+  top and the controls under it; one tap goes full screen.
+- **One timeline for live and recordings**: drag it back to watch what was recorded, tap Live to return; alerts are
+  marked on it.
 - **Alerts by day**, with per-camera filters and a calendar to jump to a date; swipe one to the right to play its clip
   in place.
 - **"New" on the alerts you have not opened**, kept in Frigate for your user, so it is the same on all your devices.
