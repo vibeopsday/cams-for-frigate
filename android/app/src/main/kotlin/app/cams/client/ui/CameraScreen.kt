@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,12 +51,14 @@ import app.cams.client.domain.CameraLayout
 import app.cams.client.domain.CameraLoop
 import app.cams.client.domain.Hint
 import app.cams.client.domain.HintPlace
+import app.cams.client.domain.RecordedHours
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
 import java.time.Instant
+import kotlin.math.ceil
 
 internal val ZOOM_LEVELS = listOf(24f, 48f, 96f, 192f, 384f, 768f, 1536f, 3072f, 6144f, 12288f)
 private const val DEFAULT_ZOOM = 192f
@@ -63,6 +66,10 @@ private const val RECORDINGS_DEFER_MS = 1500L
 private const val OVERLAY_HIDE_MS = 4000L
 private const val OVERLAY_FADE_MS = 150
 private const val PICTURE_FADE_MS = 200
+private const val DETAILS_DELAY_MS = 300L
+
+/** Zoomed far out, the hours further away than this stay plain. */
+private const val MAX_DETAILED_HOURS = 12
 private const val SLIDE_MS = 450
 
 /** The old picture waits this long for the new one; an old moment must not pass for the present for longer. */
@@ -128,13 +135,16 @@ fun CameraScreen(connection: Connection, cameras: List<String>, startIndex: Int,
         if (live && playback.slide != 0L) animate(playback.slide.toFloat(), 0f, animationSpec = tween(SLIDE_MS)) { value, _ -> playback.slide = value.toLong() }
     }
 
-    // Days around the moment on screen are loaded as it moves.
+    // What was recorded in the hours on screen is loaded as they come, the nearest first.
     val centerDate by remember(timelineData.zone) { derivedStateOf { Instant.ofEpochSecond(playback.center).atZone(timelineData.zone).toLocalDate() } }
     val reconnect = LocalReconnect.current
-    LaunchedEffect(timelineData.store, centerDate, reconnect) {
-        val store = timelineData.store ?: return@LaunchedEffect
-        for (d in listOf(centerDate, centerDate.minusDays(1), centerDate.plusDays(1))) store.ensure(d)
-        store.dropFarFrom(centerDate)
+    val centerHour by remember { derivedStateOf { playback.center / RecordedHours.HOUR_SECONDS } }
+    val width = LocalConfiguration.current.screenWidthDp
+    LaunchedEffect(timelineData.store, centerHour, zoom, reconnect) {
+        // Not while the timeline is moving fast through the hours.
+        delay(DETAILS_DELAY_MS)
+        val visible = ceil(width / zoom / 2).toInt()
+        timelineData.store?.loadNear(playback.center, reach = visible.coerceIn(1, MAX_DETAILED_HOURS))
     }
 
     var overlay by remember { mutableStateOf(true) }

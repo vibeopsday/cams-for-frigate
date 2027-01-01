@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0
+
+- Recordings open faster with cameras that record all day: the app first asks only which hours have recordings, and
+  reads what is in an hour when you go there, not the whole day before.
+- Going back 10 seconds in a recording is faster: the last half minute watched is kept in memory.
+- With the phone upright, the free space under a landscape camera works like the picture: swipe to change camera, pinch
+  to zoom, double tap to skip 10 seconds in the recordings.
+- Pinching zooms in on the point between your fingers.
+- The problem log says how long a recording took to start.
+
 ## 1.13.0
 
 - With the phone upright, a landscape camera has its picture at the top and the controls under it, always shown, both

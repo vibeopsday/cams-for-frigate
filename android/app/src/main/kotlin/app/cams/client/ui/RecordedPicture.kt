@@ -21,6 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.SideEffect
+import app.cams.client.data.AppLog
+import app.cams.client.domain.RecordedHours
+import app.cams.client.domain.TimelineSpan
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,11 +52,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private const val WINDOW_SECONDS = 3600L
-private const val KEEP_DAYS = 3L
+private const val KEEP_HOURS = 24
+
+/** An hour still being recorded is read again when what is known of it is older than this. */
+private const val REFRESH_SECONDS = 30L
 private const val AUTO_RETRY_MS = 5_000L
 internal const val SKIP_SECONDS = 10L
 private const val SKIP_NOTE_MS = 700L
@@ -62,37 +68,56 @@ internal val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
 internal val HOUR = DateTimeFormatter.ofPattern("HH:mm")
 internal val SHORT_DATE = DateTimeFormatter.ofPattern("d MMM")
 
-/** Segments of the days around the one being watched, loaded on demand and dropped when far away. */
-internal class SegmentStore(
-    private val connection: Connection,
-    private val camera: String,
-    private val zone: ZoneId,
-    private val available: Set<LocalDate>,
-) {
-    val byDay = mutableStateMapOf<LocalDate, List<RecordingSegment>>()
-    var error by mutableStateOf<String?>(null)
-    private val inFlight = mutableSetOf<LocalDate>()
+/** What was recorded in the hours around the one being watched, loaded on demand and dropped when far away. */
+internal class SegmentStore(private val connection: Connection, private val camera: String, hours: RecordedHours) {
+    /** The hours with recordings; read again when the app comes back to the front. */
+    var hours by mutableStateOf(hours)
+    private val byHour = mutableStateMapOf<Long, List<RecordingSegment>>()
+    private val loadedAt = mutableMapOf<Long, Long>()
+    private val inFlight = mutableSetOf<Long>()
 
-    /** Returns once [day] is loaded (or known to be unavailable). */
-    suspend fun ensure(day: LocalDate) {
-        if (day !in available || byDay.containsKey(day)) return
-        if (!inFlight.add(day)) {
-            while (day in inFlight) delay(50)
-            return
+    val segments: List<RecordingSegment> by derivedStateOf { RecordedHours.joinHours(byHour) }
+    val spans: List<TimelineSpan> by derivedStateOf { this.hours.spans(byHour, Instant.now().epochSecond) }
+
+    fun known(): RecordedHours = hours.until(Instant.now().epochSecond)
+
+    /** The recordings of the hour that starts at [hour]. One still being recorded is read again after a while. */
+    @Throws(ApiException::class)
+    suspend fun load(hour: Long): List<RecordingSegment> {
+        while (true) {
+            val at = loadedAt[hour]
+            val complete = at != null && at > hour + RecordedHours.HOUR_SECONDS + REFRESH_SECONDS
+            if (complete || (at != null && Instant.now().epochSecond - at < REFRESH_SECONDS)) return byHour[hour].orEmpty()
+            if (inFlight.add(hour)) break
+            delay(50)
         }
         try {
-            byDay[day] = connection.api.recordingSegments(camera, day.atStartOfDay(zone).toEpochSecond(), day.plusDays(1).atStartOfDay(zone).toEpochSecond())
-            error = null
-        } catch (e: ApiException) {
-            error = Words.error(e)
+            val now = Instant.now().epochSecond
+            return connection.api.recordingSegments(camera, hour, hour + RecordedHours.HOUR_SECONDS).also {
+                byHour[hour] = it
+                loadedAt[hour] = now
+            }
         } finally {
-            inFlight.remove(day)
+            inFlight.remove(hour)
         }
     }
 
-    fun dropFarFrom(center: LocalDate) {
-        byDay.keys.filter { abs(ChronoUnit.DAYS.between(center, it)) > KEEP_DAYS }.forEach { byDay.remove(it) }
+    /** Loads the hours within [reach] hours of [time], one at a time, the nearest first. */
+    suspend fun loadNear(time: Long, reach: Int) {
+        for (hour in known().near(time, reach)) {
+            try { load(hour) } catch (_: ApiException) { return }
+        }
+        for (hour in byHour.keys.filter { abs(it - time) > KEEP_HOURS * RecordedHours.HOUR_SECONDS }) {
+            byHour.remove(hour)
+            loadedAt.remove(hour)
+        }
     }
+}
+
+/** When a recording was asked for and when the list of recordings was there, for the problem log. */
+private class StartTiming(private val asked: Long, private val listed: Long) {
+    fun total() = (System.nanoTime() - asked) / 1_000_000
+    fun list() = (listed - asked) / 1_000_000
 }
 
 /** One stretch of recording given to the player. A new object starts the player again, even at the same time. */
@@ -117,11 +142,14 @@ internal fun RecordedPicture(
     onReady: (Boolean) -> Unit,
 ) {
     val store = data.store
-    val segments by remember(store) { derivedStateOf { store?.byDay?.entries?.sortedBy { it.key }?.flatMap { it.value }.orEmpty() } }
+    val segments = store?.segments.orEmpty()
+    val latestSegments by rememberUpdatedState(segments)
     var window by remember { mutableStateOf<Window?>(null) }
     var videoVisible by remember { mutableStateOf(false) }
     // Set when there is nothing to play: the reason, as shown.
     var nothing by remember { mutableStateOf<String?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var timing by remember { mutableStateOf<StartTiming?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val noRecordings = stringResource(R.string.no_recordings_for, camera)
     val player = rememberPlayer(connection) { playback.error = it }
@@ -136,21 +164,28 @@ internal fun RecordedPicture(
         window = null
         // Asked again for the same request (after an error, or a changed list of days): go on from where it was.
         val wanted = if (target === reached) playback.playhead else target.time
-        val day = Instant.ofEpochSecond(wanted).atZone(data.zone).toLocalDate()
-        data.days.minByOrNull { abs(ChronoUnit.DAYS.between(it, day)) }?.let { store?.ensure(it) }
-        if (segments.isEmpty()) {
-            nothing = store?.error ?: noRecordings
+        val asked = System.nanoTime()
+        val start = try {
+            loadFailed = false
+            store?.known()?.nearestRecording(wanted, store::load)
+        } catch (e: ApiException) {
+            loadFailed = true
+            nothing = Words.error(e)
+            return@LaunchedEffect
+        }
+        if (start == null) {
+            nothing = noRecordings
             return@LaunchedEffect
         }
         nothing = null
         reached = target
-        val start = Playback.snapToRecording(segments, wanted)
         playback.playhead = start
         window = Window(start)
+        timing = StartTiming(asked, System.nanoTime())
     }
     // Loading failed (e.g. no connection): try again by itself.
     LaunchedEffect(nothing, attempt) {
-        if (nothing != null && store?.error != null) {
+        if (nothing != null && loadFailed) {
             delay(AUTO_RETRY_MS)
             attempt++
         }
@@ -168,12 +203,14 @@ internal fun RecordedPicture(
         while (active) {
             if (player.playbackState == Player.STATE_ENDED) {
                 val next = start + WINDOW_SECONDS
-                val snapped = Playback.snapToRecording(segments, next)
-                if (next < Instant.now().epochSecond && snapped >= next) window = Window(snapped)
+                val found = if (next >= Instant.now().epochSecond) null else try { store?.known()?.nearestRecording(next, store::load) } catch (_: ApiException) { null }
+                if (found != null && found >= next) window = Window(found)
                 return@LaunchedEffect
             }
             if (player.playbackState == Player.STATE_READY) {
-                playback.playhead = Playback.wallTime(segments, start, player.currentPosition / 1000)
+                timing?.let { AppLog.add("Recorded video started in ${it.total()} ms, ${it.list()} ms of them for the list") }
+                timing = null
+                playback.playhead = Playback.wallTime(latestSegments, start, player.currentPosition / 1000)
             }
             playback.playing = player.playWhenReady
             delay(250)
@@ -225,13 +262,14 @@ internal fun RecordedPicture(
         }
     }
 
-    Box(Modifier.cameraPicture(layout, black = !overLive)) {
-        ZoomBox(
-            Modifier.fillMaxSize(), onTap, onSwipe = onSwipe,
-            onDoubleTap = { forward -> if (active) skip(if (forward) SKIP_SECONDS else -SKIP_SECONDS) },
-        ) {
-            PlayerSurface(player, Modifier.fillMaxSize(), onVisible = { videoVisible = true })
-        }
+    ZoomBox(
+        Modifier.cameraTouchArea(layout), layout.picture?.dp, onTap, onSwipe = onSwipe,
+        onDoubleTap = { forward -> if (active) skip(if (forward) SKIP_SECONDS else -SKIP_SECONDS) },
+    ) {
+        if (!overLive) Box(Modifier.fillMaxSize().background(Color.Black))
+        PlayerSurface(player, Modifier.fillMaxSize(), onVisible = { videoVisible = true })
+    }
+    Box(Modifier.cameraPicture(layout)) {
         val reason = nothing
         when {
             reason != null -> ErrorBox(reason) { nothing = null; attempt++ }

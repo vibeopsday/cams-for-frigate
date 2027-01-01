@@ -1,0 +1,4 @@
+• Recordings open faster with cameras that record all day.
+• Going back 10 seconds in a recording is faster.
+• Phone upright: the free space under the picture takes its gestures too: swipe to change camera, pinch to zoom, double tap to skip.
+• Pinching zooms in on the point between your fingers.

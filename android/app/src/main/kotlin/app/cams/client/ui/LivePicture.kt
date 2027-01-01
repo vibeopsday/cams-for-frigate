@@ -191,8 +191,8 @@ private fun LiveVideo(
     val snapshot = connection.urls.latestJpg(camera, SNAPSHOT_HEIGHT)
 
     Box(if (layout.controlsUnderPicture) Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background) else Modifier.fillMaxSize()) {
-      Box(Modifier.cameraPicture(layout)) {
-        ZoomBox(Modifier.fillMaxSize(), onTap = onTap) {
+        ZoomBox(Modifier.cameraTouchArea(layout), layout.picture?.dp, onTap = onTap) {
+            Box(Modifier.fillMaxSize().background(Color.Black))
             // The snapshot is only a placeholder: it is removed at the first video frame, otherwise it would show beside the video.
             // The snapshot stays fully visible until the video has finished fading in over it, then it is removed.
             if (!(videoVisible && play)) {
@@ -238,6 +238,7 @@ private fun LiveVideo(
             }
         }
         error?.let {
+          Box(Modifier.cameraPicture(layout)) {
             Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (layout.controlsUnderPicture) 0.55f else 0f)).padding(if (layout.controlsUnderPicture) 12.dp else 24.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(stringResource(R.string.live_unavailable, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (it.contains("DECODER_INIT_FAILED")) {
@@ -248,7 +249,7 @@ private fun LiveVideo(
                 }
                 Button(onClick = { error = null; attempt++ }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.retry)) }
             }
+          }
         }
-      }
     }
 }

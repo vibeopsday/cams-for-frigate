@@ -46,6 +46,9 @@ private const val LIVE_MAX_BUFFER_MS = 3000
 private const val LIVE_START_BUFFER_MS = 400
 private const val LIVE_REBUFFER_MS = 1000
 
+/** Watched video kept in memory, so that going back a little needs no download. */
+private const val RECORDED_BACK_BUFFER_MS = 30_000
+
 /** An ExoPlayer that uses the authenticated HTTP client and is released when it leaves the screen. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -63,6 +66,8 @@ fun rememberPlayer(connection: Connection, listener: Player.Listener? = null, li
                             .setBufferDurationsMs(LIVE_MIN_BUFFER_MS, LIVE_MAX_BUFFER_MS, LIVE_START_BUFFER_MS, LIVE_REBUFFER_MS)
                             .build(),
                     )
+                } else {
+                    setLoadControl(DefaultLoadControl.Builder().setBackBuffer(RECORDED_BACK_BUFFER_MS, true).build())
                 }
             }
             .build().apply {

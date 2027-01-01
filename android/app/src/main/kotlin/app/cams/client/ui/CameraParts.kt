@@ -24,10 +24,12 @@ internal fun Modifier.cameraHeader(layout: CameraLayout): Modifier =
     fillMaxWidth().background(if (layout.controlsUnderPicture) Color.Black else Color.Black.copy(alpha = 0.5f))
         .height(CameraLayout.HEADER.dp).padding(horizontal = 8.dp)
 
-internal fun Modifier.cameraPicture(layout: CameraLayout, black: Boolean = true): Modifier {
-    val placed = layout.picture?.let { padding(top = CameraLayout.HEADER.dp).fillMaxWidth().height(it.dp) } ?: fillMaxSize()
-    return if (black) placed.background(Color.Black) else placed
-}
+internal fun Modifier.cameraPicture(layout: CameraLayout): Modifier =
+    layout.picture?.let { padding(top = CameraLayout.HEADER.dp).fillMaxWidth().height(it.dp) } ?: fillMaxSize()
+
+/** Where the picture's gestures work: with the controls under it, all the way down to them. */
+internal fun Modifier.cameraTouchArea(layout: CameraLayout): Modifier =
+    if (layout.controlsUnderPicture) padding(top = CameraLayout.HEADER.dp, bottom = layout.controlsTop.dp).fillMaxSize() else fillMaxSize()
 
 /** The time row and the timeline; to be aligned to the bottom of the page. */
 @Composable

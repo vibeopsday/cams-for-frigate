@@ -20,11 +20,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import app.cams.client.domain.RecordedHours
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,9 +58,8 @@ internal class LiveTimelineData(
     val loaded: Boolean,
     val days: List<LocalDate>,
     val store: SegmentStore?,
-    private val spansState: State<List<TimelineSpan>>,
 ) {
-    val spans: List<TimelineSpan> get() = spansState.value
+    val spans: List<TimelineSpan> get() = store?.spans.orEmpty()
 }
 
 @Composable
@@ -77,18 +75,12 @@ internal fun rememberLiveTimelineData(connection: Connection, camera: String, de
         if (!go) awaitCancellation()
         connection.api.recordingDays(camera, zone.id)
     }
-    val days = (result as? Loaded.Ok)?.value?.map { it.day }.orEmpty()
-    val store = remember(camera, days) { if (days.isEmpty()) null else SegmentStore(connection, camera, zone, days.toSet()) }
-    // The most recent days are loaded in advance, ready for the first drag back.
-    LaunchedEffect(store) {
-        val newest = days.maxOrNull() ?: return@LaunchedEffect
-        store?.ensure(newest)
-        store?.ensure(newest.minusDays(1))
-    }
-    val spans = remember(store) {
-        derivedStateOf { store?.byDay?.entries?.sortedBy { it.key }?.flatMap { Playback.buildSpans(it.value) }.orEmpty() }
-    }
-    return remember(camera, days, store, spans, result is Loaded.Ok) { LiveTimelineData(zone, result is Loaded.Ok, days, store, spans) }
+    val recorded = (result as? Loaded.Ok)?.value.orEmpty()
+    val days = remember(recorded) { recorded.map { it.day } }
+    val hours = remember(recorded) { RecordedHours.of(recorded, zone) }
+    val store = remember(camera, days.isEmpty()) { if (days.isEmpty()) null else SegmentStore(connection, camera, hours) }
+    LaunchedEffect(store, hours) { store?.hours = hours }
+    return remember(camera, days, store, result is Loaded.Ok) { LiveTimelineData(zone, result is Loaded.Ok, days, store) }
 }
 
 /**

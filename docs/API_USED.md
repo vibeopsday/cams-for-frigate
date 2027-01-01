@@ -15,6 +15,6 @@
 | Event thumbnail | `GET /api/events/{id}/thumbnail.jpg` |
 | Live snapshot | `GET /api/{camera}/latest.jpg?h=` |
 | Recording days/hours | `GET /api/{camera}/recordings/summary?timezone=` |
-| Recording segments (timeline) | `GET /api/{camera}/recordings?after=&before=` → `start_time,end_time,motion,objects` per segment |
+| Recording segments (timeline), one hour at a time | `GET /api/{camera}/recordings?after=&before=` → `start_time,end_time,motion,objects` per segment |
 | Recording / event playback | `GET /vod/{camera}/start/{ts}/end/{ts}/index.m3u8` (HLS) |
 | Live stream | `WSS /live/mse/api/ws?src={camera}` — go2rtc MSE WebSocket via Frigate's nginx: the app sends `{"type":"mse","value":"<codecs>"}` and receives fragmented-MP4 chunks played by ExoPlayer. Frigate does **not** expose go2rtc's HTTP/HLS stream (it returns the web UI HTML) |
